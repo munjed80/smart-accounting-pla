@@ -1801,7 +1801,7 @@
   }
 }
 
-/* Product coverage and prepaid periods use the same quiet workspace language. */
+/* Product sections use the same quiet workspace language. */
 .lp-tool-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; }
 .lp-tool { padding: 28px; border: 1px solid var(--lp-line); background: #fff; border-radius: 12px; }
 .lp-tool-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: var(--lp-green); background: #edf1e7; margin-bottom: 24px; }
@@ -1831,9 +1831,5 @@
 .lp-sync-steps { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; padding: 24px 0; margin: 30px 0 0; list-style: none; border-block: 1px solid var(--lp-line); font-size: 13px; }
 .lp-sync-steps span { color: var(--lp-muted); margin-right: 12px; font-size: 11px; }
 .lp-integration-note { color: var(--lp-muted); line-height: 1.8; font-size: 12px; max-width: 750px; margin: 22px 0; }
-.lp-paid-periods { border-block: 1px solid var(--lp-line); }
-.lp-periods-intro { color: var(--lp-muted); font-size: 15px; line-height: 1.8; max-width: 650px; margin: 24px 0 36px; }
-.lp-periods-note { color: var(--lp-muted); font-size: 12px; line-height: 1.8; margin-top: 20px; }
-.landing-page .prepaid-plan { --foreground: var(--lp-ink); --muted-foreground: var(--lp-muted); --border: var(--lp-line); --card: #fff; }
 @media (max-width: 1000px) { .lp-tool-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .lp-hours-grid { gap: 36px; } }
 @media (max-width: 640px) { .lp-tool-grid, .lp-store-grid, .lp-hours-grid { grid-template-columns: minmax(0,1fr); } .lp-tool, .lp-store, .lp-hours-preview { padding: 24px; } .lp-sync-steps { grid-template-columns: minmax(0,1fr); gap: 20px; } }

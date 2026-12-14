@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 class SubscriptionResponse(BaseModel):
     """Response schema for subscription information"""
-    id: UUID
+    id: Optional[UUID] = None
     administration_id: UUID
     plan_code: str
     status: str
@@ -16,8 +16,8 @@ class SubscriptionResponse(BaseModel):
     current_period_start: Optional[datetime] = None
     current_period_end: Optional[datetime] = None
     cancel_at_period_end: bool
-    created_at: datetime
-    updated_at: datetime
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
     
     # Provider fields (Mollie integration)
     provider: Optional[str] = None
@@ -101,6 +101,7 @@ class ReactivateSubscriptionResponse(BaseModel):
 class SubscriptionMeResponse(BaseModel):
     """Simplified subscription response for ZZP settings page (GET /subscription/me)"""
     status: str = Field(description="Simplified status: trial | active | expired")
+    hasRecurringBilling: bool = False
     planCode: Optional[str] = Field(None, description="Current plan code (e.g. free, starter, zzp_pro)")
     planName: Optional[str] = Field(None, description="Human-readable Dutch plan name")
     startDate: Optional[str] = Field(None, description="Subscription start date (ISO 8601)")

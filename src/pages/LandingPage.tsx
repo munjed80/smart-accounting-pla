@@ -17,7 +17,6 @@ import {
   Clock3,
   X,
 } from 'lucide-react'
-import { PrepaidPlanCards } from '@/components/PrepaidPlanCards'
 import { BrandLockup } from '@/components/BrandLockup'
 import { useSeoMeta } from '@/hooks/useSeoMeta'
 import { CookieBanner } from '@/components/marketing/CookieBanner'
@@ -78,9 +77,9 @@ const questions = [
       'Voor zzp’ers en freelancers die hun facturen, klanten, uitgaven en uren op één plek willen bijhouden. Je hebt geen boekhoudachtergrond nodig om te beginnen.',
   },
   {
-    question: 'Hoe werken de drie gratis maanden?',
+    question: 'Wat kost ZZPers Hub?',
     answer:
-      'Je begint met drie maanden gratis toegang, zonder creditcard. Daarna kies je 1 maand voor €6, 3 maanden voor €14, 6 maanden voor €25 of 12 maanden voor €39. Je betaalt de gekozen periode in één keer. Geen automatische verlenging.',
+      'ZZPers Hub is gratis voor zzp’ers en boekhouders. Je gebruikt alle functies zonder einddatum of betaalgegevens.',
   },
   {
     question: 'Kan ik mijn boekhouder erbij betrekken?',
@@ -111,7 +110,7 @@ export const LandingPage = () => {
   useSeoMeta({
     title: 'ZZPers Hub | Je administratie op één plek',
     description:
-      'Maak facturen, beheer klanten en houd je uitgaven en uren bij. Overzichtelijk geregeld voor zzp’ers. Probeer ZZPers Hub 3 maanden gratis.',
+      'Maak facturen, beheer klanten en houd je uitgaven en uren bij. Overzichtelijk geregeld voor zzp’ers. ZZPers Hub is volledig gratis.',
     canonical: 'https://zzpershub.nl/',
   })
 
@@ -160,7 +159,7 @@ export const LandingPage = () => {
             <a href="#hoe-werkt-het">Zo werkt het</a>
             <a href="#koppelingen">Webshops</a>
             <a href="#voor-accountants">Voor boekhouders</a>
-            <a href="#prijzen">Prijzen</a>
+            <a href="#prijzen">Gratis toegang</a>
           </nav>
           <div className="lp-header-actions">
             <a className="lp-login" href="/login">
@@ -193,7 +192,7 @@ export const LandingPage = () => {
             <a href="#hoe-werkt-het">Zo werkt het</a>
             <a href="#koppelingen">Webshops</a>
             <a href="#voor-accountants">Voor boekhouders</a>
-            <a href="#prijzen">Prijzen</a>
+            <a href="#prijzen">Gratis toegang</a>
             <a href="/login">Inloggen</a>
             <a href="/register">
               Start gratis <ArrowRight size={16} />
@@ -221,14 +220,14 @@ export const LandingPage = () => {
               </p>
               <div className="lp-hero-actions">
                 <a href="/register" className="lp-button">
-                  Start 3 maanden gratis <ArrowRight size={18} />
+                  Maak een gratis account <ArrowRight size={18} />
                 </a>
                 <a href="#startgids" className="lp-text-link">
                   Bekijk de uitleg <span aria-hidden="true">↗</span>
                 </a>
               </div>
               <p className="lp-cta-note">
-                <Check size={14} /> Geen creditcard nodig <span>·</span> Voor
+                <Check size={14} /> Blijvend gratis <span>·</span> Voor
                 zzp’ers in Nederland
               </p>
             </div>
@@ -364,7 +363,7 @@ export const LandingPage = () => {
         <section id="koppelingen" className="lp-section lp-integrations-section">
           <div className="lp-container">
             <div className="lp-section-heading"><div><p className="lp-eyebrow">JE WEBSHOP, VERBONDEN</p><h2>Verkopen in je winkel.<br /><em>Overzicht in je administratie.</em></h2></div><p>Verbind Shopify of WooCommerce. Haal bestellingen, klantgegevens en restituties op, en beoordeel de import voordat je die verwerkt in je boekhouding.</p></div>
-            <div className="lp-store-grid">{[{name:'Shopify',text:'Verbind je winkel met je winkeladres en toegangsgegevens. Start een synchronisatie en bekijk de opgehaalde bestellingen.'},{name:'WooCommerce',text:'Koppel je webshop met je winkeladres en API-sleutels. Houd geïmporteerde verkopen, klanten en restituties bij elkaar.'}].map(store=><article className="lp-store" key={store.name}><Store size={26} aria-hidden="true" /><h3>{store.name}</h3><p>{store.text}</p><span><Plug size={15} /> Inbegrepen in alle nieuwe ZZP-pakketten</span></article>)}</div>
+            <div className="lp-store-grid">{[{name:'Shopify',text:'Verbind je winkel met je winkeladres en toegangsgegevens. Start een synchronisatie en bekijk de opgehaalde bestellingen.'},{name:'WooCommerce',text:'Koppel je webshop met je winkeladres en API-sleutels. Houd geïmporteerde verkopen, klanten en restituties bij elkaar.'}].map(store=><article className="lp-store" key={store.name}><Store size={26} aria-hidden="true" /><h3>{store.name}</h3><p>{store.text}</p><span><Plug size={15} /> Gratis inbegrepen</span></article>)}</div>
             <ol className="lp-sync-steps"><li><span>01</span>Verbind je winkel</li><li><span>02</span>Haal je verkopen op</li><li><span>03</span>Controleer en verwerk</li></ol>
             <p className="lp-integration-note">Een koppeling vereist een eigen webshop en de juiste toegangsrechten. Importeren en beoordelen zijn aparte stappen; een verkoop wordt niet ongemerkt geboekt.</p>
             <a href="/register" className="lp-text-link">Start met een verbonden werkplek <ArrowRight size={17} /></a>
@@ -457,27 +456,27 @@ export const LandingPage = () => {
         <section id="prijzen" className="lp-pricing lp-section">
           <div className="lp-container lp-pricing-grid">
             <div>
-              <p className="lp-eyebrow">03 / RUIMTE OM TE BEGINNEN</p>
+              <p className="lp-eyebrow">GRATIS TOEGANG</p>
               <h2>
-                Leer het kennen.
+                Je administratie.
                 <br />
-                <em>Drie maanden lang.</em>
+                <em>Volledig gratis.</em>
               </h2>
               <p>
-                Een nieuwe manier van werken kies je niet in een middag. Neem de
-                tijd om ZZPers Hub in je eigen werkdag te gebruiken.
+                Maak facturen, registreer je uren en werk samen met je boekhouder.
+                Je houdt toegang tot alle functies zonder abonnement.
               </p>
               <a href="/prijzen" className="lp-text-link">
-                Bekijk alle pakketten en voorwaarden <ArrowUpRight size={17} />
+                Bekijk wat is inbegrepen <ArrowUpRight size={17} />
               </a>
             </div>
             <div className="lp-trial">
               <div className="lp-trial-top">
-                <span>Jouw eerste drie maanden</span>
-                <span className="lp-trial-tag">Gratis proberen</span>
+                <span>Je werkplek</span>
+                <span className="lp-trial-tag">Zonder einddatum</span>
               </div>
               <p className="lp-trial-price">
-                € 0<span>/ eerste 3 maanden</span>
+                € 0<span> per maand</span>
               </p>
               <p>
                 Facturen, klanten, uren en uitgaven.
@@ -485,17 +484,14 @@ export const LandingPage = () => {
                 Een rustige start voor je administratie.
               </p>
               <a className="lp-button" href="/register">
-                Start 3 maanden gratis <ArrowRight size={18} />
+                Maak een gratis account <ArrowRight size={18} />
               </a>
               <small>
-                Geen creditcard bij aanmelding. Daarna kies je een betaald
-                pakket. Bekijk de actuele tarieven op de prijzenpagina.
+                Je kunt direct beginnen zonder betaalgegevens.
               </small>
             </div>
           </div>
         </section>
-
-        <section className="lp-section lp-paid-periods" aria-labelledby="lp-periods-title"><div className="lp-container"><p className="lp-eyebrow">NA JE GRATIS PROEFPERIODE</p><h2 id="lp-periods-title">Dezelfde werkplek.<br /><em>Kies je looptijd.</em></h2><p className="lp-periods-intro">Je betaalt het totaalbedrag in één keer. Alle ZZP-functies zijn inbegrepen, inclusief webshopkoppelingen. Geen automatische verlenging.</p><PrepaidPlanCards /><p className="lp-periods-note">1 maand €6 · 3 maanden €14 · 6 maanden €25 · 12 maanden €39. Resterende gratis of betaalde toegang blijft behouden bij een aankoop.</p></div></section>
 
         <section className="lp-faq lp-section">
           <div className="lp-container lp-faq-grid">
@@ -531,7 +527,7 @@ export const LandingPage = () => {
             <a className="lp-button lp-button-cream" href="/register">
               Maak je werkplek aan <ArrowRight size={18} />
             </a>
-            <span>Je eerste drie maanden zijn gratis.</span>
+            <span>Gratis voor jou en je boekhouder.</span>
           </div>
         </section>
       </main>
@@ -550,7 +546,7 @@ export const LandingPage = () => {
             <div>
               <strong>Ontdek</strong>
               <a href="#voor-zzp">Het product</a>
-              <a href="/prijzen">Pakketten & prijzen</a>
+              <a href="/prijzen">Gratis toegang</a>
               <a href="/help">Startgids</a>
               <a href="/login">Inloggen</a>
             </div>

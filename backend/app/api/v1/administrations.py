@@ -23,7 +23,6 @@ from app.schemas.administration import (
 )
 from app.schemas.document import DocumentResponse
 from app.api.v1.deps import CurrentUser
-from app.services.subscription_service import subscription_service
 
 logger = logging.getLogger(__name__)
 
@@ -132,11 +131,6 @@ async def create_administration(
         administration.id,
     )
 
-    # New ZZP administrations should immediately receive the configured free
-    # trial subscription for three calendar months.
-    if current_user.role == "zzp":
-        await subscription_service.ensure_trial_started(db, administration.id)
-    
     await db.commit()
     await db.refresh(administration)
     

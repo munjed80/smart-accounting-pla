@@ -9,7 +9,6 @@ Workflow:
   2. User opens review workspace → generates mapping rows automatically
   3. User reviews, approves, and (optionally) posts to bookkeeping
 """
-from app.core.billing_catalog import PREPAID_PLAN_CODES
 import logging
 from datetime import datetime, date, timezone
 from decimal import Decimal
@@ -42,7 +41,6 @@ from app.schemas.ecommerce import (
     BulkMappingActionResponse,
     GenerateMappingsResponse,
 )
-from app.services.subscription_service import subscription_service
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +52,7 @@ router = APIRouter()
 # ---------------------------------------------------------------------------
 
 async def _get_administration(user: CurrentUser, db: AsyncSession) -> Administration:
+    require_zzp(user)
     result = await db.execute(
         select(Administration)
         .join(AdministrationMember)
@@ -64,32 +63,6 @@ async def _get_administration(user: CurrentUser, db: AsyncSession) -> Administra
     if not admin:
         raise HTTPException(status_code=404, detail="Geen administratie gevonden.")
     return admin
-
-
-async def _require_pro_plan(user: CurrentUser, db: AsyncSession) -> Administration:
-    require_zzp(user)
-    administration = await _get_administration(user, db)
-    entitlements = await subscription_service.compute_entitlements(db, administration.id)
-
-    if not entitlements.can_use_pro_features:
-        raise HTTPException(
-            status_code=403,
-            detail={
-                "code": "PRO_PLAN_REQUIRED",
-                "message": "E-commerce functies zijn alleen beschikbaar met het Pro-abonnement.",
-                "plan_code": entitlements.plan_code,
-            },
-        )
-    if entitlements.is_paid and entitlements.plan_code not in ({"zzp_pro", "pro"} | PREPAID_PLAN_CODES):
-        raise HTTPException(
-            status_code=403,
-            detail={
-                "code": "PRO_PLAN_REQUIRED",
-                "message": "Upgrade je abonnement naar Pro om e-commerce functies te gebruiken.",
-                "plan_code": entitlements.plan_code,
-            },
-        )
-    return administration
 
 
 def _mapping_to_response(m: EcommerceMapping, order: Optional[EcommerceOrder] = None) -> MappingResponse:
@@ -198,7 +171,7 @@ async def generate_mappings(
     This is the entry point for the review workflow after syncing.
     Safe to call repeatedly – skips records that already have a mapping.
     """
-    administration = await _require_pro_plan(current_user, db)
+    administration = await _get_administration(current_user, db)
 
     await db.execute(select(Administration.id).where(Administration.id == administration.id).with_for_update())
 
@@ -331,7 +304,7 @@ async def list_mappings(
     connection_id: Optional[UUID] = Query(None, description="Filter by connection"),
 ):
     """List mapping records with status counts for the review workspace."""
-    administration = await _require_pro_plan(current_user, db)
+    administration = await _get_administration(current_user, db)
 
     base_filter = [EcommerceMapping.administration_id == administration.id]
     if review_status:
@@ -400,7 +373,7 @@ async def mapping_summary(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     """Get aggregate status counts for the review workspace dashboard."""
-    administration = await _require_pro_plan(current_user, db)
+    administration = await _get_administration(current_user, db)
 
     counts_result = await db.execute(
         select(
@@ -435,7 +408,7 @@ async def get_mapping(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     """Get a single mapping with source data."""
-    administration = await _require_pro_plan(current_user, db)
+    administration = await _get_administration(current_user, db)
 
     await db.execute(select(Administration.id).where(Administration.id == administration.id).with_for_update())
     result = await db.execute(
@@ -482,7 +455,7 @@ async def mapping_action(
 
     Duplicate-safe posting: if already posted, re-post is blocked.
     """
-    administration = await _require_pro_plan(current_user, db)
+    administration = await _get_administration(current_user, db)
 
     await db.execute(select(Administration.id).where(Administration.id == administration.id).with_for_update())
     result = await db.execute(
@@ -610,7 +583,7 @@ async def bulk_mapping_action(
     Supported: approve, skip, mark_duplicate, reset.
     'post' must be done individually for safety.
     """
-    administration = await _require_pro_plan(current_user, db)
+    administration = await _get_administration(current_user, db)
     action = body.action.lower()
 
     if action not in VALID_ACTIONS:

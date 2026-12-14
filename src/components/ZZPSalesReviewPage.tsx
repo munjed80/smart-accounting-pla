@@ -2,7 +2,7 @@
  * ZZP E-commerce Sales Review Page – Phase 2
  *
  * Review workspace for imported Shopify/WooCommerce orders and refunds.
- * Pro-plan gated. Lets the user review, approve, and post records.
+ * Lets the user review, approve, and post records.
  */
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -12,7 +12,6 @@ import {
   type EcommerceMappingResponse,
   type MappingReviewStatus,
 } from '@/lib/api'
-import { useEntitlements } from '@/hooks/useEntitlements'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -35,8 +34,6 @@ import {
   X,
   CopySimple,
   ArrowCounterClockwise,
-  LockSimple,
-  Sparkle,
   Storefront,
   Receipt,
   Funnel,
@@ -92,7 +89,6 @@ function formatDate(dateStr: string | null): string {
 
 export const ZZPSalesReviewPage = () => {
   const queryClient = useQueryClient()
-  const { entitlements, isLoading: entLoading } = useEntitlements()
 
   // Filters
   const [statusFilter, setStatusFilter] = useState<string>('')
@@ -108,14 +104,11 @@ export const ZZPSalesReviewPage = () => {
   const [detailMapping, setDetailMapping] = useState<EcommerceMappingResponse | null>(null)
   const [vatOverride, setVatOverride] = useState<string>('')
 
-  // Access check
-  const canUse = entitlements?.can_use_pro_features ?? false
 
   // Queries
   const summaryQuery = useQuery({
     queryKey: ['sales-review-summary'],
     queryFn: () => salesReviewApi.getSummary(),
-    enabled: canUse,
   })
 
   const mappingsQuery = useQuery({
@@ -128,13 +121,11 @@ export const ZZPSalesReviewPage = () => {
         record_type: typeFilter || undefined,
         provider: providerFilter || undefined,
       }),
-    enabled: canUse,
   })
 
   const connectionsQuery = useQuery({
     queryKey: ['ecommerce-connections'],
     queryFn: () => integrationsApi.listConnections(),
-    enabled: canUse,
   })
 
   // Mutations
@@ -198,31 +189,6 @@ export const ZZPSalesReviewPage = () => {
   }
 
   // ============================================================================
-  // Pro-plan gate
-  // ============================================================================
-  if (entLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <ArrowsClockwise size={24} className="animate-spin text-muted-foreground" />
-      </div>
-    )
-  }
-
-  if (!canUse) {
-    return (
-      <div className="max-w-xl mx-auto mt-16 text-center space-y-4">
-        <LockSimple size={48} className="mx-auto text-muted-foreground" />
-        <h2 className="text-xl font-semibold">{t('salesReview.proRequired')}</h2>
-        <p className="text-muted-foreground">
-          {t('integrations.proRequiredDescription')}
-        </p>
-        <Button onClick={() => navigateTo('/settings')}>
-          <Sparkle size={16} className="mr-1" /> Upgrade naar Pro
-        </Button>
-      </div>
-    )
-  }
-
   const mappings = mappingsQuery.data?.mappings ?? []
   const totalMappings = mappingsQuery.data?.total ?? 0
   const statusCounts = summaryQuery.data?.status_counts ?? {}
@@ -259,7 +225,6 @@ export const ZZPSalesReviewPage = () => {
 
   // ============================================================================
   // Render
-  // ============================================================================
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Header — mobile-friendly stacked layout */}

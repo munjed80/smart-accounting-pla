@@ -1,5 +1,3 @@
-import { PrepaidPlanCards } from '@/components/PrepaidPlanCards'
-import { type PrepaidPlanCode } from '@/lib/billingCatalog'
 /**
  * Settings Page
  * 
@@ -43,7 +41,6 @@ import {
   authApi,
 } from '@/lib/api'
 import { useDelayedLoading } from '@/hooks/useDelayedLoading'
-import { useEntitlements } from '@/hooks/useEntitlements'
 import { 
   User,
   Buildings,
@@ -60,8 +57,6 @@ import {
   Bank,
   IdentificationCard,
   BellRinging,
-  CreditCard,
-  Calendar,
   Link as LinkIcon,
   PlugsConnected,
   CloudArrowDown,
@@ -88,18 +83,13 @@ export const SettingsPage = () => {
   // Push notifications hook
   const pushNotifications = usePushNotifications()
   
-  // Subscription management hook (for ZZP users)
-  const { isAccountantBypass, refetch: refetchSubscription } = useEntitlements()
   const [isCanceling, setIsCanceling] = useState(false)
-  const [isReactivating, setIsReactivating] = useState(false)
-  const [isActivating, setIsActivating] = useState(false)
   const [showCancelConfirm, setShowCancelConfirm] = useState(false)
 
   // Simplified subscription data from /subscription/me (ZZP users only)
-  const isZzp = user?.role === 'zzp' && !isAccountantBypass
+  const isZzp = user?.role === 'zzp'
   const {
     data: subscriptionMe,
-    isLoading: isLoadingSubscriptionMe,
     error: subscriptionMeError,
     refetch: refetchSubscriptionMe,
   } = useQuery<SubscriptionMeResponse>({
@@ -155,56 +145,6 @@ export const SettingsPage = () => {
   const [bankInstitutions, setBankInstitutions] = useState<ZZPBankInstitution[]>([])
   const [showBankPicker, setShowBankPicker] = useState(false)
   const [isLoadingInstitutions, setIsLoadingInstitutions] = useState(false)
-
-  // Detect return from Mollie payment (?payment=complete) and poll for ACTIVE status
-  const PAYMENT_POLL_INTERVAL_MS = 3_000
-  const PAYMENT_POLL_MAX_MS = 60_000
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    if (!params.has('payment')) return
-
-    const paymentStatus = params.get('payment')
-    // Clean query param from URL so it doesn't re-trigger on refresh
-    params.delete('payment')
-    const cleanUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`
-    window.history.replaceState({}, '', cleanUrl)
-
-    if (paymentStatus !== 'complete') return
-
-    let cancelled = false
-
-    toast.success('Betaling ontvangen', {
-      description: 'Je abonnement wordt geactiveerd. Dit kan enkele seconden duren.',
-    })
-    // Force immediate refetch, then poll until subscription is ACTIVE
-    refetchSubscription()
-    refetchSubscriptionMe()
-
-    let elapsed = 0
-    const interval = setInterval(async () => {
-      elapsed += PAYMENT_POLL_INTERVAL_MS
-      if (elapsed > PAYMENT_POLL_MAX_MS || cancelled) {
-        clearInterval(interval)
-        return
-      }
-      const sub = await refetchSubscription()
-      if (cancelled) return
-      await refetchSubscriptionMe()
-      // sub is the react-query result; .data contains the SubscriptionResponse
-      if (sub?.data?.status === 'ACTIVE') {
-        clearInterval(interval)
-        toast.success('Abonnement actief', {
-          description: 'Je abonnement is nu actief. Je hebt toegang tot alle functies.',
-        })
-      }
-    }, PAYMENT_POLL_INTERVAL_MS)
-
-    return () => {
-      cancelled = true
-      clearInterval(interval)
-    }
-  }, [refetchSubscription, refetchSubscriptionMe])
 
   useEffect(() => {
     let isMounted = true
@@ -435,41 +375,12 @@ export const SettingsPage = () => {
     try {
       const result = await subscriptionApi.cancelSubscription()
       toast.success(result.message_nl || 'Abonnement opgezegd')
-      await refetchSubscription()
       await refetchSubscriptionMe()
     } catch (error) {
       console.error('Failed to cancel subscription:', error)
       toast.error(parseApiError(error))
     } finally {
       setIsCanceling(false)
-    }
-  }
-
-  const handleReactivateSubscription = async () => {
-    setIsReactivating(true)
-    try {
-      const result = await subscriptionApi.reactivateSubscription()
-      toast.success(result.message_nl || 'Abonnement heractiveerd')
-      await refetchSubscription()
-      await refetchSubscriptionMe()
-    } catch (error) {
-      console.error('Failed to reactivate subscription:', error)
-      toast.error(parseApiError(error))
-    } finally {
-      setIsReactivating(false)
-    }
-  }
-
-  const handlePurchasePeriod = async (planCode: PrepaidPlanCode) => {
-    setIsActivating(true)
-    try {
-      const result = await subscriptionApi.activateSubscription(planCode)
-      if (result.checkout_url) window.location.href = result.checkout_url
-      else toast.info(result.message_nl || 'Controleer je abonnementsstatus.')
-    } catch (error) {
-      toast.error(parseApiError(error))
-    } finally {
-      setIsActivating(false)
     }
   }
 
@@ -1189,115 +1100,26 @@ export const SettingsPage = () => {
             </CardContent>
           </Card>
 
-          {/* Subscription Management Section (ZZP users only) */}
-          {isZzp && (
-            <Card className="bg-card/80 backdrop-blur-sm">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <CreditCard size={20} weight="duotone" />
-                  Abonnement
-                </CardTitle>
-                <CardDescription>
-                  Beheer je abonnement en betalingen
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {isLoadingSubscriptionMe ? (
-                  <div className="space-y-2">
-                    <Skeleton className="h-4 w-full" />
-                    <Skeleton className="h-4 w-3/4" />
-                  </div>
-                ) : subscriptionMeError ? (
-                  <Alert variant="destructive">
-                    <Info size={16} />
-                    <AlertDescription>
-                      Abonnementsinformatie kon niet worden geladen. Probeer het opnieuw.
-                    </AlertDescription>
-                  </Alert>
-                ) : subscriptionMe ? (
-                  <div className="space-y-4">
-                    {/* Status Badge */}
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium">Status:</span>
-                      {subscriptionMe.status === 'trial' && (
-                        <Badge className="bg-blue-100 text-blue-800 border-blue-300">
-                          Proefperiode
-                        </Badge>
-                      )}
-                      {subscriptionMe.status === 'active' && (
-                        <Badge className="bg-green-100 text-green-800 border-green-300">
-                          Actief
-                        </Badge>
-                      )}
-                      {subscriptionMe.status === 'expired' && (
-                        <Badge variant="secondary">
-                          Verlopen
-                        </Badge>
-                      )}
-                    </div>
-
-                    {/* Plan Info */}
-                    {subscriptionMe.planName && (
-                      <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground">Huidig plan</span>
-                        <span className="font-medium">{subscriptionMe.planName}</span>
-                      </div>
-                    )}
-
-                    {/* Date Info */}
-                    <div className="space-y-2 text-sm">
-                      {subscriptionMe.startDate && (
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground flex items-center gap-1">
-                            <Calendar size={14} />
-                            Startdatum
-                          </span>
-                          <span className="font-medium">
-                            {new Date(subscriptionMe.startDate).toLocaleDateString('nl-NL')}
-                          </span>
-                        </div>
-                      )}
-                      {subscriptionMe.endDate && (
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground flex items-center gap-1">
-                            <Calendar size={14} />
-                            {subscriptionMe.status === 'trial' ? 'Proefperiode eindigt' : 'Einddatum'}
-                          </span>
-                          <span className="font-medium">
-                            {new Date(subscriptionMe.endDate).toLocaleDateString('nl-NL')}
-                          </span>
-                        </div>
-                      )}
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Dagen resterend</span>
-                        <span className="font-medium">{subscriptionMe.daysRemaining}</span>
-                      </div>
-                    </div>
-
-                    <Separator />
-
-                    <div className="space-y-4">
-                      <h3 className="font-semibold">Kies je looptijd</h3>
-                      <p className="text-sm text-muted-foreground">Je betaalt één keer. Geen automatische verlenging. Je betaalde periode sluit aan op je resterende gratis of betaalde toegang.</p>
-                      <PrepaidPlanCards onChoose={handlePurchasePeriod} disabled={isActivating} />
-                      {['starter', 'zzp_pro'].includes(subscriptionMe.planCode || '') && (
-                        <Button variant="outline" onClick={handleCancelSubscription} disabled={isCanceling}>
-                          Beheer bestaand abonnement
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <Alert>
-                    <Info size={16} />
-                    <AlertDescription>
-                      Geen abonnementsinformatie beschikbaar
-                    </AlertDescription>
-                  </Alert>
-                )}
+          <Card className="bg-card/80 backdrop-blur-sm">
+            <CardHeader>
+              <CardTitle>Gratis toegang</CardTitle>
+              <CardDescription>Je gebruikt alle functies van ZZPers Hub gratis, zonder einddatum.</CardDescription>
+            </CardHeader>
+            {isZzp && subscriptionMe?.hasRecurringBilling && (
+              <CardContent className="space-y-3">
+                <p className="text-sm">Je hebt nog een ouder doorlopend abonnement bij Mollie. Zet de incasso stop om toekomstige afschrijvingen te voorkomen.</p>
+                <Button variant="outline" onClick={handleCancelSubscription} disabled={isCanceling}>
+                  Doorlopende betaling stopzetten
+                </Button>
               </CardContent>
-            </Card>
-          )}
+            )}
+            {isZzp && subscriptionMeError && (
+              <CardContent className="text-sm">
+                <p>We konden niet controleren of er nog een oude incasso loopt.</p>
+                <Button variant="link" onClick={() => refetchSubscriptionMe()}>Opnieuw controleren</Button>
+              </CardContent>
+            )}
+          </Card>
 
           {/* Password Change Section */}
           <PasswordChangeCard
@@ -1325,7 +1147,7 @@ export const SettingsPage = () => {
           <AlertDialogHeader>
             <AlertDialogTitle>Abonnement opzeggen</AlertDialogTitle>
             <AlertDialogDescription>
-              Weet je zeker dat je je abonnement wilt opzeggen? Het blijft actief tot het einde van de huidige periode.
+              Wil je toekomstige afschrijvingen stopzetten? Je behoudt gratis toegang tot je administratie.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

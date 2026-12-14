@@ -7,16 +7,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.database import get_db
-from app.core.config import settings
 from app.core.security import oauth2_scheme, decode_token
 from app.core.roles import UserRole
 from app.models.user import User
 from app.models.administration import Administration, AdministrationMember, MemberRole
 from app.models.accountant_dashboard import AccountantClientAssignment, PermissionScope, DEFAULT_SCOPES
-
-
-# Roles that bypass subscription checks
-SUBSCRIPTION_BYPASS_ROLES = [UserRole.ACCOUNTANT.value, UserRole.ADMIN.value, UserRole.SUPER_ADMIN.value]
 
 
 # =============================================================================
@@ -456,113 +451,12 @@ async def get_admin_with_access(
     return administration
 
 
-# =============================================================================
-# Subscription / Entitlement Guards (ZZP only)
-# =============================================================================
-
-async def require_zzp_entitlement(
-    feature: str,
-    current_user: Annotated[User, Depends(get_current_user)],
-    db: Annotated[AsyncSession, Depends(get_db)],
-    administration_id: Optional[UUID] = None,
-) -> None:
-    """
-    Guard: Require ZZP entitlement for a specific feature.
-    
-    Enforces payment gate for ZZP features after trial expires.
-    Accountants are NOT gated - they have access without subscription.
-    
-    Args:
-        feature: Feature identifier (e.g., "vat_actions", "bank_reconcile_actions", "exports")
-        current_user: Authenticated user
-        db: Database session
-        administration_id: Optional administration ID (if None, uses user's primary administration)
-        
-    Raises:
-        HTTP 402 Payment Required: If subscription required and not active/trial
-        HTTP 403: If user is not ZZP or feature not found
-    """
-    from app.services.subscription_service import subscription_service, GATED_FEATURES
-    
-    # Accountants and admins bypass subscription checks
-    if current_user.role in SUBSCRIPTION_BYPASS_ROLES:
-        return
-    
-    # Only ZZP users are subject to subscription gating
-    if current_user.role != UserRole.ZZP.value:
-        raise HTTPException(
-            status_code=403,
-            detail={"code": "FORBIDDEN_ROLE", "message": "This feature is only available for ZZP users"}
-        )
-    
-    # Check if feature requires gating
-    if feature not in GATED_FEATURES or not GATED_FEATURES[feature]:
-        # Feature is not gated, allow access
-        return
-    
-    # Get user's administration (ZZP users should have one primary administration)
-    if not administration_id:
-        # Get user's primary administration
-        result = await db.execute(
-            select(Administration)
-            .join(AdministrationMember)
-            .where(AdministrationMember.user_id == current_user.id)
-            .order_by(AdministrationMember.created_at.asc())
-        )
-        administration = result.scalar_one_or_none()
-        
-        if not administration:
-            raise HTTPException(
-                status_code=403,
-                detail={"code": "NO_ADMINISTRATION", "message": "User has no administration"}
-            )
-        
-        administration_id = administration.id
-    
-    # Compute entitlements
-    entitlements = await subscription_service.compute_entitlements(db, administration_id)
-    
-    # Check if user can use pro features
-    if not entitlements.can_use_pro_features:
-        raise HTTPException(
-            status_code=402,
-            detail={
-                "code": "SUBSCRIPTION_REQUIRED",
-                "feature": feature,
-                "message_nl": "Abonnement vereist om deze actie te gebruiken.",
-                "status": entitlements.status,
-                "in_trial": entitlements.in_trial,
-                "days_left_trial": entitlements.days_left_trial,
-            }
-        )
-
-
-async def require_force_paywall(
+async def validate_zzp_request_token(
     request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
     token: Optional[str] = Query(default=None),
 ) -> None:
-    """
-    Guard: Block ZZP users whose trial has expired and who lack an active paid subscription.
-
-    Always enforces subscription state for ZZP users:
-    - If BILLING_FORCE_PAYWALL=True: only ACTIVE (paid) subscriptions pass.
-    - If BILLING_FORCE_PAYWALL=False (default): ACTIVE and valid TRIALING pass;
-      EXPIRED / CANCELED (past end) / PAST_DUE / no subscription are blocked with 402.
-
-    Bypass roles (accountant, admin, super_admin) are never blocked.
-    Non-ZZP roles other than the above are not blocked (no subscription concept).
-
-    Supports two auth methods:
-      1. Authorization: Bearer <jwt>  (standard API calls)
-      2. ?token=<jwt> query parameter  (iOS Safari / direct browser navigation)
-
-    Raises:
-        HTTP 401: If no valid token is provided.
-        HTTP 402: If ZZP user does not have a valid subscription.
-    """
-    from app.services.subscription_service import subscription_service
-
+    """Validate the bearer token or the query token used by browser downloads."""
     # Extract JWT from Authorization header or ?token= query param
     jwt_token: Optional[str] = None
     bearer = request.headers.get("Authorization", "")
@@ -572,14 +466,7 @@ async def require_force_paywall(
         jwt_token = token
 
     if not jwt_token:
-        # No token at all — if force-paywall is on we must reject;
-        # otherwise allow through (the endpoint's own auth will handle it).
-        if settings.billing_force_paywall:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Not authenticated",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
+        # The endpoint's authentication dependency handles missing credentials.
         return
 
     payload = decode_token(jwt_token)
@@ -616,87 +503,3 @@ async def require_force_paywall(
             detail="Could not validate credentials",
             headers={"WWW-Authenticate": "Bearer"},
         )
-
-    # Accountants and admins bypass the paywall entirely
-    if current_user.role in SUBSCRIPTION_BYPASS_ROLES:
-        return
-
-    # Only ZZP users are subject to the paywall
-    if current_user.role != UserRole.ZZP.value:
-        return
-
-    # Get user's primary administration
-    result = await db.execute(
-        select(Administration)
-        .join(AdministrationMember)
-        .where(AdministrationMember.user_id == current_user.id)
-        .order_by(AdministrationMember.created_at.asc())
-    )
-    administration = result.scalar_one_or_none()
-
-    if not administration:
-        raise HTTPException(
-            status_code=402,
-            detail={
-                "code": "SUBSCRIPTION_REQUIRED",
-                "message": "Abonnement vereist om de app te gebruiken.",
-                "force_paywall": True,
-            },
-        )
-
-    # Compute entitlements – this also transitions expired trials to EXPIRED
-    entitlements = await subscription_service.compute_entitlements(db, administration.id)
-
-    if settings.billing_force_paywall:
-        # Strict mode: only ACTIVE (paid) subscriptions pass
-        if not entitlements.is_paid:
-            raise HTTPException(
-                status_code=402,
-                detail={
-                    "code": "SUBSCRIPTION_REQUIRED",
-                    "message": "Abonnement vereist om de app te gebruiken.",
-                    "status": entitlements.status,
-                    "force_paywall": True,
-                },
-            )
-    else:
-        # Default mode: ACTIVE or valid trial pass; expired/canceled/past_due blocked
-        if not entitlements.can_use_pro_features:
-            raise HTTPException(
-                status_code=402,
-                detail={
-                    "code": "SUBSCRIPTION_REQUIRED",
-                    "message": "Je proefperiode is verlopen. Upgrade naar Pro om door te gaan.",
-                    "status": entitlements.status,
-                    "force_paywall": False,
-                },
-            )
-
-
-def require_feature(feature: str):
-    """
-    Factory function to create a feature-specific entitlement guard.
-    
-    Usage:
-        @router.post("/vat/submit")
-        async def submit_vat(
-            _: None = Depends(require_feature("vat_actions")),
-            current_user: CurrentUser,
-            db: Annotated[AsyncSession, Depends(get_db)],
-        ):
-            ...
-    
-    Args:
-        feature: Feature identifier from GATED_FEATURES
-        
-    Returns:
-        Dependency function that enforces entitlement check
-    """
-    async def dependency(
-        current_user: Annotated[User, Depends(get_current_user)],
-        db: Annotated[AsyncSession, Depends(get_db)],
-        administration_id: Optional[UUID] = None,
-    ) -> None:
-        await require_zzp_entitlement(feature, current_user, db, administration_id)
-    
-    return dependency

@@ -52,26 +52,17 @@ export const TermsPage = () => {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold mb-3">3. Gratis proefperiode en abonnement</h2>
-            <ul className="list-disc pl-5 space-y-1 text-sm text-muted-foreground leading-relaxed">
-              <li>Nieuwe gebruikers ontvangen een gratis proefperiode van 3 maanden met toegang tot alle functies.</li>
-              <li>Na afloop van de proefperiode is een betaald abonnement vereist voor voortgezet gebruik.</li>
-              <li>Na de proefperiode kies je 1 maand voor €6, 3 maanden voor €14, 6 maanden voor €25 of 12 maanden voor €39. Dit zijn de totale betaalbedragen per periode. Je betaalt vooraf; er is geen automatische verlenging.</li>
-              <li>Accountants/kantoren: prijsafspraken worden individueel vastgesteld.</li>
-              <li>Bij niet-betaling wordt de toegang beperkt tot alleen-lezen; gegevens blijven bewaard.</li>
-            </ul>
+            <h2 className="text-xl font-semibold mb-3">3. Gratis gebruik</h2>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              ZZPers Hub is gratis voor zzp’ers en boekhouders. Voor toegang tot de functies zijn geen betaling of betaalgegevens vereist. De toegang heeft geen vaste einddatum.
+            </p>
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold mb-3">4. Betalingen</h2>
-            <ul className="list-disc pl-5 space-y-1 text-sm text-muted-foreground leading-relaxed">
-              <li>Betalingen worden verwerkt via Mollie B.V. ZZPers Hub slaat geen betaalkaartgegevens op.</li>
-              <li>Abonnementen worden maandelijks vooraf gefactureerd. De eerste factuur volgt direct na het activeren van het betaalde abonnement.</li>
-              <li>Alle prijzen zijn exclusief BTW. De wettelijk verschuldigde BTW (21%) wordt afzonderlijk vermeld op de factuur.</li>
-              <li>Bij automatische incasso wordt het bedrag op of kort na de verlengingsdatum afgeschreven.</li>
-              <li>Bij een mislukte betaling ontvangt de gebruiker een herinnering. Na twee mislukte pogingen wordt de toegang beperkt tot alleen-lezen totdat de betaling is voldaan.</li>
-              <li>Reeds betaalde abonnementsperioden worden niet gerestitueerd, tenzij wettelijk verplicht.</li>
-            </ul>
+            <h2 className="text-xl font-semibold mb-3">4. Eerdere betalingen</h2>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Heb je een doorlopende betaling uit een eerder abonnement? Je kunt die via Instellingen stopzetten en je administratie gratis blijven gebruiken.
+            </p>
           </section>
 
           <section>
@@ -108,23 +99,21 @@ export const TermsPage = () => {
           <section>
             <h2 className="text-xl font-semibold mb-3">9. Intellectueel eigendom</h2>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              Het platform, de software en alle bijbehorende documentatie zijn eigendom van MHM IT. De gebruiker krijgt een beperkt, niet-exclusief gebruiksrecht voor de duur van het abonnement. Kopiëren, distribueren of reverse engineering van de software is niet toegestaan.
+              Het platform, de software en alle bijbehorende documentatie zijn eigendom van MHM IT. De gebruiker krijgt een beperkt, niet-exclusief gebruiksrecht voor de duur van de overeenkomst. Kopiëren, distribueren of reverse engineering van de software is niet toegestaan.
             </p>
           </section>
 
           <section>
             <h2 className="text-xl font-semibold mb-3">10. Opzegging en misbruik</h2>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              Beide partijen kunnen de overeenkomst op elk moment beëindigen. De gebruiker kan opzeggen via "Instellingen" → "Abonnement". Na opzegging blijft de toegang actief tot het einde van de betaalde periode. De aanbieder behoudt zich het recht voor de overeenkomst per direct te beëindigen en de toegang te blokkeren in de volgende gevallen:
+              Beide partijen kunnen de overeenkomst op elk moment beëindigen. De gebruiker kan hiervoor contact opnemen via de contactpagina. De aanbieder behoudt zich het recht voor de overeenkomst per direct te beëindigen en de toegang te blokkeren in de volgende gevallen:
             </p>
             <ul className="list-disc pl-5 space-y-1 text-sm text-muted-foreground leading-relaxed mt-2">
-              <li>Aanhoudende niet-betaling na herhaalde herinneringen.</li>
               <li>Gebruik van het platform voor onwettige doeleinden of het verspreiden van schadelijke inhoud.</li>
               <li>Het omzeilen van beveiligingsmaatregelen of ongeautoriseerde toegang tot accounts van derden.</li>
-              <li>Het misbruiken van de proefperiode (meerdere registraties om de gratis periode te verlengen).</li>
             </ul>
             <p className="text-sm text-muted-foreground leading-relaxed mt-2">
-              Bij beëindiging door de aanbieder wegens misbruik vervalt het recht op restitutie van reeds betaalde abonnementsgelden. De aanbieder behoudt de gegevens van de gebruiker conform de wettelijke bewaarplicht (zie het Privacybeleid).
+              De aanbieder behoudt de gegevens van de gebruiker conform de wettelijke bewaarplicht (zie het Privacybeleid).
             </p>
           </section>
 

@@ -6,7 +6,8 @@ export async function buildSocialPreview(output) {
   const png = await sharp(vector).resize(1200, 630).png().toBuffer()
   const social = new URL('social/', output)
   await mkdir(social, { recursive: true })
-  await writeFile(new URL('zzpershub-preview-v2.png', social), png)
+  await writeFile(new URL('zzpershub-preview-v3.png', social), png)
   // Keep the legacy URL useful when old previews are eventually fetched again.
+  await writeFile(new URL('zzpershub-preview-v2.png', social), png)
   await writeFile(new URL('og-image.png', output), png)
 }

@@ -1,79 +1,61 @@
-"""
-Tests for subscription API endpoints.
+"""Access is independent of historical billing records and deployment flags."""
+from datetime import datetime, timezone
+from unittest.mock import patch
 
-Tests the subscription endpoints for getting subscription status and starting trials.
-"""
 import pytest
-from datetime import datetime, timedelta, timezone
-from httpx import AsyncClient
+from sqlalchemy import select
 
-from app.models.subscription import Plan, Subscription, SubscriptionStatus
-from app.models.administration import Administration, AdministrationMember, MemberRole
-
-
-@pytest.mark.asyncio
-async def test_get_my_subscription_auto_starts_trial(async_client, test_user, test_administration, test_zzp_plan, auth_headers, db_session):
-    """Test GET /api/v1/me/subscription auto-starts trial if no subscription exists"""
-    # Plan already created by test_zzp_plan fixture
-    
-    # Get subscription (should auto-start trial)
-    response = await async_client.get(
-        "/api/v1/me/subscription",
-        headers=auth_headers,
-    )
-    
-    # Assertions
-    assert response.status_code == 200
-    data = response.json()
-    assert data["status"] == "TRIALING"
-    assert data["plan_code"] == "free"
-    assert data["in_trial"] is True
-    assert data["can_use_pro_features"] is True
-    assert data["is_paid"] is False
-    # Days left might be 29 or 30 depending on timing
-    assert 29 <= data["days_left_trial"] <= 30
-    assert data["trial_start_at"] is not None
-    assert data["trial_end_at"] is not None
+from app.core.config import settings
+from app.models.subscription import Subscription, SubscriptionStatus
 
 
 @pytest.mark.asyncio
-async def test_get_my_subscription_returns_existing(async_client, test_user, test_administration, test_zzp_plan, auth_headers, db_session, clean_subscriptions):
-    """Test GET /api/v1/me/subscription returns existing subscription"""
-    # Plan already created by test_zzp_plan fixture
-    plan = test_zzp_plan
-    
-    # Create active subscription
-    now = datetime.now(timezone.utc)
-    subscription = Subscription(
-        administration_id=test_administration.id,
-        plan_id=plan.id,
-        plan_code=plan.code,
-        status=SubscriptionStatus.ACTIVE,
-        trial_start_at=now - timedelta(days=60),
-        trial_end_at=now - timedelta(days=30),
-        current_period_start=now - timedelta(days=15),
-        current_period_end=now + timedelta(days=15),
-        starts_at=now - timedelta(days=60),
-        cancel_at_period_end=False,
-    )
-    db_session.add(subscription)
-    await db_session.commit()
-    
-    # Get subscription
-    response = await async_client.get(
-        "/api/v1/me/subscription",
-        headers=auth_headers,
-    )
-    
-    # Assertions
-    assert response.status_code == 200
-    data = response.json()
-    assert data["status"] == "ACTIVE"
-    assert data["plan_code"] == "free"
-    assert data["in_trial"] is False
-    assert data["can_use_pro_features"] is True
-    assert data["is_paid"] is True
-    assert data["days_left_trial"] == 0
+@pytest.mark.parametrize("legacy_status", [None, *SubscriptionStatus])
+async def test_free_access_for_new_and_existing_accounts(
+    async_client, test_administration, test_zzp_plan, auth_headers, db_session, legacy_status
+):
+    if legacy_status is not None:
+        db_session.add(Subscription(
+            administration_id=test_administration.id, plan_id=test_zzp_plan.id,
+            plan_code="starter", status=legacy_status, starts_at=datetime.now(timezone.utc), provider_subscription_id="sub_existing",
+        ))
+        await db_session.commit()
+
+    with patch.object(settings, "BILLING_FORCE_PAYWALL", True):
+        for path in ["/me/subscription", "/me/subscription/entitlements"]:
+            response = await async_client.get("/api/v1" + path, headers=auth_headers)
+            assert response.status_code == 200
+            data = response.json()
+            assert data["plan_code"] == "free"
+            assert data["can_use_pro_features"]
+            assert not any(data[key] for key in ["is_paid", "in_trial", "force_paywall"])
+
+        for path in ["/zzp/integrations", "/zzp/dashboard", "/zzp/integrations/entitlements"]:
+            response = await async_client.get("/api/v1" + path, headers=auth_headers)
+            assert response.status_code == 200, response.text
+        assert response.json()["can_use_integrations"]
+
+    summary = await async_client.get("/api/v1/subscription/me", headers=auth_headers)
+    assert summary.json()["endDate"] is None
+    assert summary.json()["hasRecurringBilling"] == (legacy_status not in [None, SubscriptionStatus.CANCELED])
+    records = (await db_session.scalars(select(Subscription))).all()
+    assert [row.status for row in records] == ([legacy_status] if legacy_status else [])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("action", ["activate", "reactivate", "start-trial"])
+async def test_retired_actions_cannot_create_charges(async_client, auth_headers, action):
+    with patch("app.services.mollie_subscription_service.MollieClient") as provider:
+        response = await async_client.post("/api/v1/me/subscription/" + action, headers=auth_headers)
+        assert response.status_code == 410
+        assert response.json()["detail"]["code"] == "PLATFORM_FREE"
+        provider.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_free_access_still_requires_login(async_client):
+    response = await async_client.get("/api/v1/zzp/integrations")
+    assert response.status_code == 401
 
 
 @pytest.mark.asyncio
@@ -97,91 +79,3 @@ async def test_get_my_subscription_no_administration(async_client, test_user, te
     assert response.status_code == 404
     data = response.json()
     assert data["detail"]["code"] == "NO_ADMINISTRATION"
-
-
-@pytest.mark.asyncio
-async def test_start_trial(async_client, test_user, test_administration, test_zzp_plan, auth_headers, db_session):
-    """Test POST /api/v1/me/subscription/start-trial"""
-    # Plan already created by test_zzp_plan fixture
-    
-    # Start trial
-    response = await async_client.post(
-        "/api/v1/me/subscription/start-trial",
-        headers=auth_headers,
-        json={},
-    )
-    
-    # Assertions
-    assert response.status_code == 200
-    data = response.json()
-    assert data["status"] == "TRIALING"
-    assert data["subscription_id"] is not None
-    assert data["trial_start_at"] is not None
-    assert data["trial_end_at"] is not None
-    assert "Proefperiode gestart" in data["message"]
-
-
-@pytest.mark.asyncio
-async def test_start_trial_idempotent(async_client, test_user, test_administration, test_zzp_plan, auth_headers, db_session):
-    """Test POST /api/v1/me/subscription/start-trial is idempotent"""
-    # Plan already created by test_zzp_plan fixture
-    
-    # First call - creates subscription
-    response1 = await async_client.post(
-        "/api/v1/me/subscription/start-trial",
-        headers=auth_headers,
-        json={},
-    )
-    assert response1.status_code == 200
-    subscription_id_1 = response1.json()["subscription_id"]
-    
-    # Second call - should return same subscription
-    response2 = await async_client.post(
-        "/api/v1/me/subscription/start-trial",
-        headers=auth_headers,
-        json={},
-    )
-    assert response2.status_code == 200
-    subscription_id_2 = response2.json()["subscription_id"]
-    
-    # Same subscription ID
-    assert subscription_id_1 == subscription_id_2
-
-
-@pytest.mark.asyncio
-async def test_get_entitlements(async_client, test_user, test_administration, test_zzp_plan, auth_headers, db_session, clean_subscriptions):
-    """Test GET /api/v1/me/subscription/entitlements"""
-    # Plan already created by test_zzp_plan fixture
-    plan = test_zzp_plan
-    
-    # Create trial subscription
-    now = datetime.now(timezone.utc)
-    subscription = Subscription(
-        administration_id=test_administration.id,
-        plan_id=plan.id,
-        plan_code=plan.code,
-        status=SubscriptionStatus.TRIALING,
-        trial_start_at=now,
-        trial_end_at=now + timedelta(days=20),
-        starts_at=now,
-        cancel_at_period_end=False,
-    )
-    db_session.add(subscription)
-    await db_session.commit()
-    
-    # Get entitlements
-    response = await async_client.get(
-        "/api/v1/me/subscription/entitlements",
-        headers=auth_headers,
-    )
-    
-    # Assertions
-    assert response.status_code == 200
-    data = response.json()
-    assert data["in_trial"] is True
-    assert data["can_use_pro_features"] is True
-    assert data["is_paid"] is False
-    # Days left might be 19 or 20 depending on timing
-    assert 19 <= data["days_left_trial"] <= 20
-    assert data["status"] == "TRIALING"
-    assert data["plan_code"] == "free"

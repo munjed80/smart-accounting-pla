@@ -8,7 +8,6 @@ import { ZZPSubscriptionsPage } from '../components/ZZPSubscriptionsPage'
 import { SmartDashboard } from '../components/SmartDashboard'
 import * as api from '../lib/api'
 import * as AuthContext from '../lib/AuthContext'
-import * as useEntitlements from '../hooks/useEntitlements'
 
 // ── API mocks (SmartDashboard still uses these) ────────────────────────────────
 vi.mock('../lib/api', () => ({
@@ -27,10 +26,6 @@ vi.mock('../lib/api', () => ({
 
 vi.mock('../lib/AuthContext', () => ({
   useAuth: vi.fn(),
-}))
-
-vi.mock('../hooks/useEntitlements', () => ({
-  useEntitlements: vi.fn(),
 }))
 
 vi.mock('../i18n', () => ({
@@ -99,24 +94,6 @@ describe('SmartDashboard — no SubscriptionBanner', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(AuthContext.useAuth).mockReturnValue({ user: defaultUser } as any)
-    vi.mocked(useEntitlements.useEntitlements).mockReturnValue({
-      entitlements: {
-        is_paid: false,
-        in_trial: true,
-        can_use_pro_features: true,
-        days_left_trial: 10,
-        status: 'TRIALING',
-        plan_code: null,
-        force_paywall: false,
-      },
-      subscription: null,
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
-      canUseFeature: () => true,
-      isAccountantBypass: false,
-      forcePaywall: false,
-    })
     vi.mocked(api.administrationApi.list).mockResolvedValue([])
   })
 

@@ -7,7 +7,7 @@
 import { api } from '../api'
 
 export interface SubscriptionResponse {
-  id: string
+  id: string | null
   administration_id: string
   plan_code: string
   status: string
@@ -16,8 +16,8 @@ export interface SubscriptionResponse {
   current_period_start: string | null
   current_period_end: string | null
   cancel_at_period_end: boolean
-  created_at: string
-  updated_at: string
+  created_at: string | null
+  updated_at: string | null
   // Provider fields (Mollie integration - Phase 2)
   provider: string | null
   provider_subscription_id: string | null
@@ -82,6 +82,7 @@ export interface ReactivateSubscriptionResponse {
 }
 
 export interface SubscriptionMeResponse {
+  hasRecurringBilling?: boolean
   status: 'trial' | 'active' | 'expired'
   planCode: string | null
   planName: string | null
@@ -93,7 +94,7 @@ export interface SubscriptionMeResponse {
 export const subscriptionApi = {
   /**
    * Get current user's subscription status and entitlements.
-   * Auto-starts trial if no subscription exists.
+   * Reports free access without creating a billing record.
    */
   getMySubscription: async (): Promise<SubscriptionResponse> => {
     const response = await api.get('/me/subscription')

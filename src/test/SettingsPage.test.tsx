@@ -12,7 +12,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { SettingsPage } from '../components/SettingsPage'
 import * as api from '../lib/api'
 import * as AuthContext from '../lib/AuthContext'
-import * as useEntitlements from '../hooks/useEntitlements'
 import * as usePushNotifications from '../hooks/usePushNotifications'
 
 // Mock the API
@@ -97,10 +96,6 @@ vi.mock('../hooks/useDelayedLoading', () => ({
   useDelayedLoading: vi.fn((isLoading: boolean) => isLoading),
 }))
 
-vi.mock('../hooks/useEntitlements', () => ({
-  useEntitlements: vi.fn(),
-}))
-
 vi.mock('../hooks/usePushNotifications', () => ({
   usePushNotifications: vi.fn(),
   isPushEnabled: vi.fn(() => false),
@@ -147,25 +142,6 @@ describe('SettingsPage', () => {
       isAuthenticated: true,
     } as any)
     
-    // Mock useEntitlements hook
-    vi.mocked(useEntitlements.useEntitlements).mockReturnValue({
-      entitlements: {
-        is_paid: true,
-        in_trial: false,
-        can_use_pro_features: true,
-        days_left_trial: 0,
-        status: 'ACTIVE',
-        plan_code: 'starter',
-        force_paywall: false,
-      },
-      subscription: null,
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
-      canUseFeature: vi.fn(() => true),
-      isAccountantBypass: false,
-      forcePaywall: false,
-    })
     
     // Mock usePushNotifications hook
     vi.mocked(usePushNotifications.usePushNotifications).mockReturnValue({
@@ -262,34 +238,13 @@ describe('SettingsPage', () => {
     expect(screen.getByText('Profielinformatie')).toBeInTheDocument()
   })
 
-  it('renders prepaid durations for trial users and sends the selected period', async () => {
+  it('shows free access without purchase controls for an existing account', async () => {
     vi.mocked(api.administrationApi.list).mockResolvedValue([{ id: 'admin-1', name: 'Test' }] as any)
     vi.mocked(api.zzpApi.profile.get).mockResolvedValue({} as any)
-    vi.mocked(api.subscriptionApi.activateSubscription).mockResolvedValue({
-      status: 'TRIALING',
-      in_trial: true,
-      trial_end_at: '2026-02-01T00:00:00Z',
-      scheduled: true,
-      provider_subscription_id: null,
-      checkout_url: null,
-    })
-
     renderWithClient(<SettingsPage />)
-
-    // Wait for subscription data to load
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: '3 maanden kopen' })).toBeInTheDocument()
-    })
-
-    const upgradeButton = screen.getByRole('button', { name: '3 maanden kopen' })
-    expect(upgradeButton).not.toBeNull()
-    expect(upgradeButton).toHaveAttribute('type', 'button')
-    
-    // Clicking should call activateSubscription
-    upgradeButton!.click()
-    await waitFor(() => {
-      expect(api.subscriptionApi.activateSubscription).toHaveBeenCalledWith('zzp_3m')
-    })
+    expect(await screen.findByText('Gratis toegang')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /kopen|betaling stopzetten/i })).toBeNull()
+    expect(api.subscriptionApi.activateSubscription).not.toHaveBeenCalled()
   })
 
   it('shows cancel confirmation dialog instead of window.confirm', async () => {
@@ -297,17 +252,17 @@ describe('SettingsPage', () => {
     vi.mocked(api.zzpApi.profile.get).mockResolvedValue({} as any)
 
     vi.mocked(api.subscriptionApi.getSubscriptionMe).mockResolvedValue({
-      status: 'active', planCode: 'starter', planName: 'Starter',
+      status: 'active', planCode: 'free', planName: 'Gratis toegang', hasRecurringBilling: true,
       startDate: '2026-01-01T00:00:00Z', endDate: '2026-02-01T00:00:00Z', daysRemaining: 10,
     })
 
     renderWithClient(<SettingsPage />)
 
     await waitFor(() => {
-      expect(screen.getByText('Beheer bestaand abonnement')).toBeInTheDocument()
+      expect(screen.getByText('Doorlopende betaling stopzetten')).toBeInTheDocument()
     })
 
-    const cancelButton = screen.getByText('Beheer bestaand abonnement').closest('button')
+    const cancelButton = screen.getByText('Doorlopende betaling stopzetten').closest('button')
     expect(cancelButton).not.toBeNull()
     expect(cancelButton).toHaveAttribute('type', 'button')
 

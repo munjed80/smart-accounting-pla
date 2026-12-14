@@ -63,7 +63,7 @@ export function StartGuide() {
           </div>
         </div>
         <div className="sg-controls"><button type="button" className="sg-play" onClick={toggle}>{playing ? <Pause size={18} /> : <Play size={18} />} {playing ? 'Pauzeren' : elapsed === total ? 'Opnieuw afspelen' : 'Uitleg afspelen'}</button><button type="button" onClick={() => { setElapsed(0); setPlaying(false) }} aria-label="Startgids opnieuw beginnen"><RotateCcw size={18} /></button><input type="range" min={0} max={total} step={1} value={elapsed} onChange={event => setElapsed(Number(event.target.value))} aria-label="Tijdlijn startgids" aria-valuetext={`${elapsed} van ${total} seconden`} /><span className="sg-time">{Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')} / 1:15</span><button type="button" onClick={() => select(index - 1)} disabled={index === 0} aria-label="Vorige stap"><ChevronLeft size={18} /></button><button type="button" onClick={() => select(index + 1)} disabled={index === steps.length - 1} aria-label="Volgende stap"><ChevronRight size={18} /></button></div>
-        <p className="sg-complete" role="status">{elapsed === total ? 'Je bent klaar voor je eerste factuur. Start je gratis proefperiode wanneer je wilt.' : ''}</p>
+        <p className="sg-complete" role="status">{elapsed === total ? 'Je bent klaar voor je eerste factuur. Maak je gratis account aan om te beginnen.' : ''}</p>
       </div>
     </div>
   </section>

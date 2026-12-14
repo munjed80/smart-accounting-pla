@@ -63,13 +63,13 @@ const helpGroups: HelpGroup[] = [
           'Eventueel meerdere administraties beheren als je voor meer dan één onderneming werkt.',
         ],
         keyActions: [
-          '"Start gratis (1 jaar proefperiode)" op de startpagina',
+          '"Maak een gratis account" op de startpagina',
           '"Bedrijfsgegevens" in Instellingen invullen',
         ],
         whenToUse:
           'Direct bij je eerste login. Vul de bedrijfsgegevens compleet in voordat je je eerste factuur maakt — die gegevens komen op de PDF terecht.',
         connectsWith: [
-          'Instellingen — voor het wijzigen van bedrijfsgegevens, bankrekening en abonnement.',
+          'Instellingen — voor het wijzigen van bedrijfsgegevens, bankrekening.',
           'Facturen — gebruikt jouw bedrijfsgegevens als afzender op elke factuur.',
         ],
         tip: 'Zorg dat je BTW- en KvK-nummer correct staan voordat je gaat factureren. Achteraf wijzigen geldt alleen voor nieuwe facturen.',
@@ -495,8 +495,6 @@ const helpGroups: HelpGroup[] = [
         connectsWith: [
           'Webshop Boekingen — daar verschijnen de orders die uit deze koppelingen komen.',
         ],
-        limitation:
-          'Integraties zijn alleen beschikbaar voor het Pro-abonnement. Op een gratis account zie je een upgrade-melding.',
       },
       {
         id: 'webshop-boekingen',
@@ -522,8 +520,6 @@ const helpGroups: HelpGroup[] = [
           'Boekingen — eindbestemming van een geboekte order.',
           'BTW Overzicht — geboekte verkopen tellen mee voor de BTW.',
         ],
-        limitation:
-          'Ook deze pagina is Pro-only.',
       },
     ],
   },
@@ -577,52 +573,28 @@ const helpGroups: HelpGroup[] = [
   {
     id: 'account',
     title: '8. Account & instellingen',
-    description: 'Je profiel, bedrijfsgegevens, abonnement en notificaties.',
+    description: 'Je profiel, bedrijfsgegevens en notificaties.',
     sections: [
       {
         id: 'instellingen',
         title: 'Instellingen',
         purpose:
-          'Centrale plek voor je account, bedrijfsgegevens, administraties, notificaties, abonnement en data-export.',
+          'Centrale plek voor je account, bedrijfsgegevens, administraties, notificaties en data-export.',
         whatYouCanDo: [
           'Je profiel beheren: naam, e-mailadres, wachtwoord wijzigen.',
           'Je bedrijfsprofiel invullen of aanpassen: handelsnaam, KvK, BTW-nummer, adres, telefoon, website, bankrekening.',
           'Je administratie(s) beheren — extra administratie toevoegen als je voor meer dan één onderneming werkt.',
           'Notificaties instellen (push en e-mail).',
-          'Je abonnement bekijken, opzeggen of opnieuw activeren.',
           'Versie- en build-informatie zien.',
           'Een data-export starten van je gegevens.',
         ],
         keyActions: [
           '"Opslaan" na elke wijziging',
           '"Wachtwoord wijzigen"',
-          '"Abonnement opzeggen" / "Reactiveren"',
           '"Exporteer mijn gegevens"',
         ],
         whenToUse: 'Bij de eerste inrichting, en daarna alleen bij wijzigingen.',
         tip: 'Wijzigingen in je bedrijfsprofiel werken alleen voor nieuwe facturen. Bestaande facturen behouden de gegevens van het moment van versturen — dat is bewust, want een verzonden factuur mag niet meer veranderen.',
-      },
-      {
-        id: 'abonnement',
-        title: 'Abonnement & betaling',
-        purpose: 'Beheer van je abonnement en facturatie.',
-        whatYouCanDo: [
-          '3 maanden gratis proefperiode gebruiken zonder creditcard.',
-          'Een abonnement activeren via Instellingen → Abonnement.',
-          'Betalen via iDEAL of creditcard.',
-          'Een looptijd kiezen en in één keer betalen — nieuwe pakketten stoppen automatisch op de einddatum.',
-          'Na elke betaling automatisch een factuur per e-mail ontvangen.',
-        ],
-        keyActions: [
-          '"Activeer abonnement"',
-          '"Abonnement opzeggen"',
-          '"Reactiveren"',
-        ],
-        whenToUse: 'Aan het einde van je proefperiode, of wanneer je naar Pro wilt om bijvoorbeeld webshopkoppelingen te activeren.',
-        connectsWith: [
-          'Integraties en Webshop Boekingen — die zijn alleen beschikbaar op een Pro-abonnement.',
-        ],
-        tip: 'Geen opzegtermijn of boetes — je betaalt per maand en kunt direct stoppen.',
       },
     ],
   },

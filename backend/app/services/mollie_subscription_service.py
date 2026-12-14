@@ -412,7 +412,7 @@ class MollieSubscriptionService:
         if not subscription:
             raise ValueError("No subscription found")
         
-        if subscription.plan_code in PREPAID_PLAN_CODES:
+        if subscription.plan_code in PREPAID_PLAN_CODES and not subscription.provider_subscription_id:
             return {"subscription": {"status": subscription.status.value, "cancel_at_period_end": False,
                     "current_period_end": subscription.current_period_end.isoformat() if subscription.current_period_end else None},
                     "message_nl": "Dit pakket wordt niet automatisch verlengd. Je toegang blijft geldig tot de einddatum."}
@@ -981,15 +981,6 @@ class MollieSubscriptionService:
                 subscription.id,
             )
 
-            # For first-payments: create a recurring Mollie subscription so future charges
-            # happen automatically.  We do this only when there is no subscription ID yet.
-            if sequence_type == "first" and not subscription.provider_subscription_id:
-                await self._create_recurring_subscription_after_first_payment(
-                    db=db,
-                    subscription=subscription,
-                    payment_data=payment_data,
-                )
-
             # Audit log
             audit = AuditLog(
                 client_id=subscription.administration_id,
@@ -1044,89 +1035,6 @@ class MollieSubscriptionService:
                 subscription.status = SubscriptionStatus.PAST_DUE
                 logger.warning(f"Payment pending but trial expired for subscription {subscription.id}")
 
-    async def _create_recurring_subscription_after_first_payment(
-        self,
-        db: AsyncSession,
-        subscription: Subscription,
-        payment_data: Dict[str, Any],
-    ) -> None:
-        """
-        After a successful first-payment, create a recurring Mollie subscription
-        so that future charges are automatic.
-
-        Args:
-            db: Database session
-            subscription: Internal subscription object (already ACTIVE)
-            payment_data: Mollie payment data for the first payment
-        """
-        customer_id = subscription.provider_customer_id or payment_data.get("customerId")
-        if not customer_id:
-            logger.warning(
-                "Cannot create recurring subscription after first payment: no customer ID for subscription %s",
-                subscription.id,
-            )
-            return
-
-        # Start recurring billing from tomorrow (first charge already happened today)
-        start_date = (datetime.now(timezone.utc) + timedelta(days=1)).date()
-        webhook_url = self._get_webhook_url()
-
-        try:
-            # Resolve plan pricing from the subscription's current plan
-            recurring_plan_code = subscription.plan_code if subscription.plan_code in PLAN_METADATA else DEFAULT_ACTIVATE_PLAN
-            recurring_meta = PLAN_METADATA[recurring_plan_code]
-
-            async with MollieClient() as mollie:
-                sub_data = await mollie.create_subscription(
-                    customer_id=customer_id,
-                    amount=recurring_meta["price"],
-                    currency=SUBSCRIPTION_CURRENCY,
-                    interval=SUBSCRIPTION_INTERVAL,
-                    description=recurring_meta["description"],
-                    webhook_url=webhook_url,
-                    start_date=start_date,
-                    metadata={
-                        "administration_id": str(subscription.administration_id),
-                        "subscription_id": str(subscription.id),
-                        "plan_code": recurring_plan_code,
-                    },
-                )
-
-            subscription.provider_subscription_id = sub_data["id"]
-            # customer_id may not be set yet if it came from payment_data
-            if not subscription.provider_customer_id:
-                subscription.provider_customer_id = customer_id
-
-            logger.info(
-                "Created recurring Mollie subscription %s after first-payment for subscription %s",
-                sub_data["id"],
-                subscription.id,
-            )
-
-            # Audit log
-            audit = AuditLog(
-                client_id=subscription.administration_id,
-                entity_type="subscription",
-                entity_id=subscription.id,
-                action="SUBSCRIPTION_RECURRING_CREATED",
-                user_id=None,
-                user_role="system",
-                new_value={
-                    "mollie_subscription_id": sub_data["id"],
-                    "start_date": start_date.isoformat(),
-                    "first_payment_id": payment_data.get("id"),
-                },
-            )
-            db.add(audit)
-
-        except Exception as exc:
-            # Non-fatal: subscription is already ACTIVE; recurring will need manual fix.
-            logger.error(
-                "Failed to create recurring Mollie subscription after first-payment for subscription %s: %s",
-                subscription.id,
-                exc,
-            )
-    
     async def _process_subscription_webhook(
         self,
         db: AsyncSession,

@@ -73,7 +73,7 @@ services:
       INVOICE_FROM_EMAIL: ${INVOICE_FROM_EMAIL:-no-reply@zzpershub.nl}
       INVOICE_FROM_NAME: ${INVOICE_FROM_NAME:-Facturatie}
       INVOICE_REPLY_TO: ${INVOICE_REPLY_TO:-info@zzpershub.nl}
-      # Mollie – optional, enables paywall + webhooks
+      # Mollie – optional, legacy payment callbacks and cancellations
       MOLLIE_API_KEY: ${MOLLIE_API_KEY:-}
       MOLLIE_WEBHOOK_SECRET: ${MOLLIE_WEBHOOK_SECRET:-}
       MOLLIE_LOCALE: ${MOLLIE_LOCALE:-nl_NL}
@@ -83,9 +83,6 @@ services:
       # Web Push – optional
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
-      # Billing test toggles – optional
-      BILLING_FORCE_PAYWALL: ${BILLING_FORCE_PAYWALL:-false}
-      BILLING_TRIAL_OVERRIDE_DAYS: ${BILLING_TRIAL_OVERRIDE_DAYS:-}
       # Admin whitelist – optional
       ADMIN_WHITELIST: ${ADMIN_WHITELIST:-}
     volumes:

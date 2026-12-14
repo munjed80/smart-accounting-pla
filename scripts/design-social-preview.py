@@ -32,7 +32,7 @@ def text(value, x, y, size, weight=500, color='#192e2b'):
 
 parts = ['''<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title description">
 <title id="title">ZZPers Hub — Meer ondernemen. Minder uitzoekwerk.</title>
-<desc id="description">Facturen, klanten, uitgaven en uren op één plek. Drie maanden gratis proberen op zzpershub.nl.</desc>
+<desc id="description">Facturen, klanten, uitgaven en uren op één plek. Volledig gratis op zzpershub.nl.</desc>
 <rect width="1200" height="630" fill="#f7f6f0"/>
 <path d="M0 0h1200v8H0z" fill="#245c4e"/>
 ''']
@@ -52,6 +52,6 @@ for label, y in [('Facturen', 255), ('Uitgaven', 311), ('Klanten', 367), ('Uren'
 parts.append('<path d="M64 510h1072" stroke="#dcded5"/>')
 parts.append(text('zzpershub.nl', 64, 568, 26, 600, '#245c4e'))
 parts.append('<rect x="756" y="534" width="380" height="50" rx="25" fill="#d9e8aa"/>')
-parts.append(text('3 maanden gratis proberen', 783, 567, 23, 600, '#245c4e'))
+parts.append(text('Volledig gratis', 783, 567, 23, 600, '#245c4e'))
 parts.append('</svg>')
 (ROOT / 'src/assets/brand/social-preview.svg').write_text('\n'.join(parts))

@@ -1,5 +1,4 @@
 import logging
-import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, APIRouter, Request
@@ -174,29 +173,6 @@ async def verify_database_enums() -> None:
         raise
 
 
-async def _run_billing_maintenance_once() -> None:
-    """Run billing maintenance (enforce_trial_override) once using a fresh DB session."""
-    from app.services.billing_maintenance import enforce_trial_override
-    from app.core.database import async_session_maker
-
-    try:
-        async with async_session_maker() as db:
-            await enforce_trial_override(db)
-    except Exception:
-        logger.exception("Billing maintenance run failed (non-fatal)")
-
-
-async def _billing_maintenance_loop() -> None:
-    """
-    Periodic background task: run billing maintenance every 5 minutes.
-    Started from the lifespan context on application startup.
-    """
-    INTERVAL_SECONDS = 5 * 60  # 5 minutes
-    while True:
-        await asyncio.sleep(INTERVAL_SECONDS)
-        await _run_billing_maintenance_once()
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """
@@ -247,16 +223,6 @@ async def lifespan(app: FastAPI):
     register_audit_hooks(async_session_maker)
     logger.info("Audit logging hooks registered")
 
-    # Billing maintenance: enforce trial override on startup and schedule periodic runs
-    await _run_billing_maintenance_once()
-    asyncio.create_task(_billing_maintenance_loop())
-    if settings.billing_force_paywall:
-        logger.warning(
-            "BILLING_FORCE_PAYWALL is ENABLED – ZZP users without ACTIVE subscription "
-            "are blocked. BILLING_TRIAL_OVERRIDE_DAYS=%s",
-            settings.billing_trial_override_days,
-        )
-    
     logger.info("Application startup completed successfully")
 
     yield
@@ -328,33 +294,33 @@ api_v1_router.include_router(bank.router, prefix="/accountant", tags=["bank-reco
 api_v1_router.include_router(bookkeeping.router, prefix="/accountant", tags=["bookkeeping-ledger"])
 api_v1_router.include_router(client_data.router, prefix="/accountant", tags=["client-data-access"])
 
-# ZZP routers – paywall dependency enforces BILLING_FORCE_PAYWALL for non-active ZZP users
+# Validate bearer and download tokens for authenticated ZZP routes.
 from fastapi import Depends
-from app.api.v1.deps import require_force_paywall
-_zzp_paywall_deps = [Depends(require_force_paywall)]
-api_v1_router.include_router(zzp.router, prefix="/zzp", tags=["zzp-client-consent"], dependencies=_zzp_paywall_deps)
-api_v1_router.include_router(zzp_customers.router, prefix="/zzp", tags=["zzp-customers"], dependencies=_zzp_paywall_deps)
-api_v1_router.include_router(zzp_profile.router, prefix="/zzp", tags=["zzp-business-profile"], dependencies=_zzp_paywall_deps)
-api_v1_router.include_router(zzp_credit_notes.router, prefix="/zzp", tags=["zzp-credit-notes"], dependencies=_zzp_paywall_deps)
-api_v1_router.include_router(zzp_invoices.router, prefix="/zzp", tags=["zzp-invoices"], dependencies=_zzp_paywall_deps)
-api_v1_router.include_router(zzp_expenses.router, prefix="/zzp", tags=["zzp-expenses"], dependencies=_zzp_paywall_deps)
-api_v1_router.include_router(zzp_time.router, prefix="/zzp", tags=["zzp-time-tracking"], dependencies=_zzp_paywall_deps)
-api_v1_router.include_router(zzp_calendar.router, prefix="/zzp", tags=["zzp-calendar"], dependencies=_zzp_paywall_deps)
-api_v1_router.include_router(zzp_work_sessions.router, prefix="/zzp", tags=["zzp-work-sessions"], dependencies=_zzp_paywall_deps)
-api_v1_router.include_router(zzp_bank.router, prefix="/zzp", tags=["zzp-bank-payments"], dependencies=_zzp_paywall_deps)
-api_v1_router.include_router(zzp_insights.router, prefix="/zzp", tags=["zzp-ai-insights"], dependencies=_zzp_paywall_deps)
-api_v1_router.include_router(zzp_quotes.router, prefix="/zzp", tags=["zzp-quotes"], dependencies=_zzp_paywall_deps)
-api_v1_router.include_router(zzp_dashboard.router, prefix="/zzp", tags=["zzp-dashboard"], dependencies=_zzp_paywall_deps)
-api_v1_router.include_router(zzp_payments.router, prefix="/zzp", tags=["zzp-payments"], dependencies=_zzp_paywall_deps)
-api_v1_router.include_router(zzp_ledger.router, prefix="/zzp", tags=["zzp-ledger"], dependencies=_zzp_paywall_deps)
-api_v1_router.include_router(zzp_commitments.router, prefix="/zzp", tags=["zzp-commitments"], dependencies=_zzp_paywall_deps)
-api_v1_router.include_router(zzp_documents.router, prefix="/zzp", tags=["zzp-documents"], dependencies=_zzp_paywall_deps)
-api_v1_router.include_router(zzp_btw.router, prefix="/zzp", tags=["zzp-btw-aangifte"], dependencies=_zzp_paywall_deps)
-api_v1_router.include_router(zzp_income_tax.router, prefix="/zzp", tags=["zzp-income-tax"], dependencies=_zzp_paywall_deps)
-api_v1_router.include_router(zzp_import.router, prefix="/zzp", tags=["zzp-csv-import"], dependencies=_zzp_paywall_deps)
-api_v1_router.include_router(zzp_integrations.router, prefix="/zzp", tags=["zzp-ecommerce-integrations"], dependencies=_zzp_paywall_deps)
-api_v1_router.include_router(zzp_ecommerce_review.router, prefix="/zzp", tags=["zzp-ecommerce-sales-review"], dependencies=_zzp_paywall_deps)
-api_v1_router.include_router(invoice_sharing.authenticated_router, prefix="/zzp", tags=["zzp-invoice-sharing"], dependencies=_zzp_paywall_deps)
+from app.api.v1.deps import validate_zzp_request_token
+_zzp_auth_deps = [Depends(validate_zzp_request_token)]
+api_v1_router.include_router(zzp.router, prefix="/zzp", tags=["zzp-client-consent"], dependencies=_zzp_auth_deps)
+api_v1_router.include_router(zzp_customers.router, prefix="/zzp", tags=["zzp-customers"], dependencies=_zzp_auth_deps)
+api_v1_router.include_router(zzp_profile.router, prefix="/zzp", tags=["zzp-business-profile"], dependencies=_zzp_auth_deps)
+api_v1_router.include_router(zzp_credit_notes.router, prefix="/zzp", tags=["zzp-credit-notes"], dependencies=_zzp_auth_deps)
+api_v1_router.include_router(zzp_invoices.router, prefix="/zzp", tags=["zzp-invoices"], dependencies=_zzp_auth_deps)
+api_v1_router.include_router(zzp_expenses.router, prefix="/zzp", tags=["zzp-expenses"], dependencies=_zzp_auth_deps)
+api_v1_router.include_router(zzp_time.router, prefix="/zzp", tags=["zzp-time-tracking"], dependencies=_zzp_auth_deps)
+api_v1_router.include_router(zzp_calendar.router, prefix="/zzp", tags=["zzp-calendar"], dependencies=_zzp_auth_deps)
+api_v1_router.include_router(zzp_work_sessions.router, prefix="/zzp", tags=["zzp-work-sessions"], dependencies=_zzp_auth_deps)
+api_v1_router.include_router(zzp_bank.router, prefix="/zzp", tags=["zzp-bank-payments"], dependencies=_zzp_auth_deps)
+api_v1_router.include_router(zzp_insights.router, prefix="/zzp", tags=["zzp-ai-insights"], dependencies=_zzp_auth_deps)
+api_v1_router.include_router(zzp_quotes.router, prefix="/zzp", tags=["zzp-quotes"], dependencies=_zzp_auth_deps)
+api_v1_router.include_router(zzp_dashboard.router, prefix="/zzp", tags=["zzp-dashboard"], dependencies=_zzp_auth_deps)
+api_v1_router.include_router(zzp_payments.router, prefix="/zzp", tags=["zzp-payments"], dependencies=_zzp_auth_deps)
+api_v1_router.include_router(zzp_ledger.router, prefix="/zzp", tags=["zzp-ledger"], dependencies=_zzp_auth_deps)
+api_v1_router.include_router(zzp_commitments.router, prefix="/zzp", tags=["zzp-commitments"], dependencies=_zzp_auth_deps)
+api_v1_router.include_router(zzp_documents.router, prefix="/zzp", tags=["zzp-documents"], dependencies=_zzp_auth_deps)
+api_v1_router.include_router(zzp_btw.router, prefix="/zzp", tags=["zzp-btw-aangifte"], dependencies=_zzp_auth_deps)
+api_v1_router.include_router(zzp_income_tax.router, prefix="/zzp", tags=["zzp-income-tax"], dependencies=_zzp_auth_deps)
+api_v1_router.include_router(zzp_import.router, prefix="/zzp", tags=["zzp-csv-import"], dependencies=_zzp_auth_deps)
+api_v1_router.include_router(zzp_integrations.router, prefix="/zzp", tags=["zzp-ecommerce-integrations"], dependencies=_zzp_auth_deps)
+api_v1_router.include_router(zzp_ecommerce_review.router, prefix="/zzp", tags=["zzp-ecommerce-sales-review"], dependencies=_zzp_auth_deps)
+api_v1_router.include_router(invoice_sharing.authenticated_router, prefix="/zzp", tags=["zzp-invoice-sharing"], dependencies=_zzp_auth_deps)
 api_v1_router.include_router(invoice_sharing.public_router, prefix="", tags=["public-invoice-sharing"])
 api_v1_router.include_router(subscriptions.router, prefix="", tags=["subscriptions"])
 api_v1_router.include_router(webhooks.router, prefix="", tags=["webhooks"])

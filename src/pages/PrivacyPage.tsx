@@ -56,7 +56,7 @@ export const PrivacyPage = () => {
               <li><strong className="text-foreground">Uitgaven en bonnetjes:</strong> bedragen, omschrijvingen, categorisering en eventueel geüploade scanbijlagen.</li>
               <li><strong className="text-foreground">Urenregistraties:</strong> datum, duur, omschrijving en gekoppeld project of klant.</li>
               <li><strong className="text-foreground">Contactformuliergegevens:</strong> naam, e-mailadres en de inhoud van het bericht dat u via het contactformulier verstuurt.</li>
-              <li><strong className="text-foreground">Betaalgerelateerde gegevens:</strong> abonnementsstatus, betaalhistorie en betalingsreferenties. Kaartgegevens worden nooit door ZZPers Hub verwerkt; betalingen verlopen via Mollie B.V. (PCI-DSS gecertificeerd).</li>
+              <li><strong className="text-foreground">Bij een eerder betaald abonnement:</strong> abonnementsstatus, betaalhistorie en betalingsreferenties. Kaartgegevens worden nooit door ZZPers Hub verwerkt; deze betalingen verliepen via Mollie B.V. (PCI-DSS gecertificeerd).</li>
               <li><strong className="text-foreground">Gebruikslogboeken en audittrail:</strong> tijdstempels van acties in de applicatie (ten behoeve van beveiliging en accountant-samenwerking).</li>
               <li><strong className="text-foreground">Technische gegevens:</strong> IP-adres (tijdelijk geanonimiseerd), browsertype en sessie-ID.</li>
             </ul>
@@ -90,7 +90,7 @@ export const PrivacyPage = () => {
             <ul className="list-disc pl-5 space-y-1 text-muted-foreground text-sm leading-relaxed">
               <li><strong className="text-foreground">Hostingprovider/VPS:</strong> Opslag van applicatiedata op beveiligde servers binnen de EU.</li>
               <li><strong className="text-foreground">E-mailprovider:</strong> Verzending van transactionele e-mails (facturen, notificaties).</li>
-              <li><strong className="text-foreground">Mollie B.V.:</strong> Verwerking van betalingen en abonnementsdata. Mollie is gecertificeerd PCI-DSS. Zie ook het privacybeleid van Mollie.</li>
+              <li><strong className="text-foreground">Mollie B.V.:</strong> Afhandeling van eerdere platformbetalingen en doorlopende incasso’s. Mollie is gecertificeerd PCI-DSS. Zie ook het privacybeleid van Mollie.</li>
             </ul>
           </section>
 

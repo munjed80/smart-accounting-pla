@@ -32,7 +32,7 @@ export const MarketingFooter = () => {
               Voor boekhouders
             </a>
             <a href="/prijzen" className="block text-muted-foreground hover:text-foreground transition-colors">
-              Pakketten
+              Gratis toegang
             </a>
             <button
               onClick={() => navigateTo('/faq')}

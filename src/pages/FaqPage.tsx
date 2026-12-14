@@ -1,4 +1,3 @@
-import { MONTHLY_PRICE_NL } from '@/lib/billingCatalog'
 import { useEffect } from 'react'
 import { navigateTo } from '@/lib/navigation'
 import { useSeoMeta } from '@/hooks/useSeoMeta'
@@ -43,18 +42,18 @@ export const FaqPage = () => {
           },
           {
             '@type': 'Question',
-            name: 'Wat kost het na de proefperiode?',
+            name: 'Wat kost ZZPers Hub?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: `De eerste drie maanden zijn volledig gratis — geen creditcard nodig bij aanmelding. Daarna is ZZPers Hub ${MONTHLY_PRICE_NL} per maand. Je kiest een looptijd en betaalt die in één keer. Er is geen automatische verlenging.`,
+              text: 'ZZPers Hub is volledig gratis voor zzp’ers en boekhouders, ook als je al een account hebt.',
             },
           },
           {
             '@type': 'Question',
-            name: 'Hoe werkt de gratis proefperiode?',
+            name: 'Heb ik betaalgegevens nodig?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'Je krijgt 3 maanden gratis toegang tot alle functies, zonder creditcard bij aanmelding. Na 3 maanden wordt je account automatisch beperkt tot alleen-lezen modus tenzij je een abonnement activeert. Je gegevens blijven bewaard.',
+              text: 'Nee. Je kunt je direct registreren en alle functies gebruiken zonder betaalgegevens.',
             },
           },
           {

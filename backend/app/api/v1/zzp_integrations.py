@@ -4,7 +4,6 @@ ZZP E-commerce Integrations API
 Endpoints for managing Shopify and WooCommerce integrations.
 All endpoints are gated to Pro-plan users only.
 """
-from app.core.billing_catalog import PREPAID_PLAN_CODES
 from app.services.ecommerce_http import normalize_store_url
 import logging
 from typing import Annotated, Optional
@@ -43,7 +42,6 @@ from app.schemas.ecommerce import (
     SyncLogListResponse,
     SyncTriggerResponse,
 )
-from app.services.subscription_service import subscription_service
 
 logger = logging.getLogger(__name__)
 
@@ -56,6 +54,7 @@ router = APIRouter()
 
 async def _get_administration(user: CurrentUser, db: AsyncSession) -> Administration:
     """Get the user's primary administration."""
+    require_zzp(user)
     result = await db.execute(
         select(Administration)
         .join(AdministrationMember)
@@ -66,42 +65,6 @@ async def _get_administration(user: CurrentUser, db: AsyncSession) -> Administra
     if not admin:
         raise HTTPException(status_code=404, detail="Geen administratie gevonden.")
     return admin
-
-
-async def _require_pro_plan(user: CurrentUser, db: AsyncSession) -> Administration:
-    """
-    Require that the user is a ZZP user on the Pro plan (zzp_pro).
-    Returns the administration if access is granted.
-    """
-    require_zzp(user)
-    administration = await _get_administration(user, db)
-
-    entitlements = await subscription_service.compute_entitlements(db, administration.id)
-
-    # Allow access if user has pro features AND is on zzp_pro plan specifically
-    # During trial, all features are unlocked, so we allow trial users too
-    if not entitlements.can_use_pro_features:
-        raise HTTPException(
-            status_code=403,
-            detail={
-                "code": "PRO_PLAN_REQUIRED",
-                "message": "E-commerce integraties zijn alleen beschikbaar met het Pro-abonnement.",
-                "plan_code": entitlements.plan_code,
-            },
-        )
-
-    # If user has an active paid subscription, must be on zzp_pro plan
-    if entitlements.is_paid and entitlements.plan_code not in ({"zzp_pro", "pro"} | PREPAID_PLAN_CODES):
-        raise HTTPException(
-            status_code=403,
-            detail={
-                "code": "PRO_PLAN_REQUIRED",
-                "message": "E-commerce integraties zijn alleen beschikbaar met het Pro-abonnement. Upgrade je abonnement.",
-                "plan_code": entitlements.plan_code,
-            },
-        )
-
-    return administration
 
 
 async def _get_connection(
@@ -146,11 +109,7 @@ async def list_connections(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     """List all e-commerce connections for the user's administration."""
-    require_zzp(current_user)
     administration = await _get_administration(current_user, db)
-
-    # Check entitlements to determine if user can actually use integrations
-    entitlements = await subscription_service.compute_entitlements(db, administration.id)
 
     result = await db.execute(
         select(EcommerceConnection)
@@ -169,20 +128,14 @@ async def check_integration_entitlements(
     current_user: CurrentUser,
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
-    """Check if the user can use e-commerce integrations (Pro plan check)."""
-    require_zzp(current_user)
-    administration = await _get_administration(current_user, db)
-    entitlements = await subscription_service.compute_entitlements(db, administration.id)
-
-    is_pro = entitlements.plan_code in ({"zzp_pro", "pro"} | PREPAID_PLAN_CODES)
-    can_use = entitlements.can_use_pro_features and (entitlements.in_trial or is_pro)
-
+    """Compatibility response for existing integration clients."""
+    await _get_administration(current_user, db)
     return {
-        "can_use_integrations": can_use,
-        "plan_code": entitlements.plan_code,
-        "is_pro": is_pro,
-        "in_trial": entitlements.in_trial,
-        "status": entitlements.status,
+        "can_use_integrations": True,
+        "plan_code": "free",
+        "is_pro": False,
+        "in_trial": False,
+        "status": "ACTIVE",
     }
 
 
@@ -193,7 +146,7 @@ async def connect_shopify(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     """Connect a Shopify store. Requires Pro plan."""
-    administration = await _require_pro_plan(current_user, db)
+    administration = await _get_administration(current_user, db)
 
     # Check if already connected
     existing = (await db.execute(
@@ -259,7 +212,7 @@ async def connect_woocommerce(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     """Connect a WooCommerce store. Requires Pro plan."""
-    administration = await _require_pro_plan(current_user, db)
+    administration = await _get_administration(current_user, db)
 
     # Check if already connected
     existing = (await db.execute(
@@ -330,7 +283,7 @@ async def trigger_sync(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     """Trigger a manual sync for an e-commerce connection. Requires Pro plan."""
-    administration = await _require_pro_plan(current_user, db)
+    administration = await _get_administration(current_user, db)
     conn = await _get_connection(connection_id, administration.id, db)
 
     if conn.status != ConnectionStatus.CONNECTED:
@@ -383,7 +336,7 @@ async def disconnect_integration(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     """Disconnect an e-commerce integration. Clears credentials but keeps imported data."""
-    administration = await _require_pro_plan(current_user, db)
+    administration = await _get_administration(current_user, db)
     conn = await _get_connection(connection_id, administration.id, db)
 
     conn.status = ConnectionStatus.DISCONNECTED
@@ -402,7 +355,7 @@ async def delete_integration(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     """Completely remove an integration and all its imported data."""
-    administration = await _require_pro_plan(current_user, db)
+    administration = await _get_administration(current_user, db)
     # Share the posting lock so deletion cannot race a new ledger entry.
     await db.execute(select(Administration.id).where(Administration.id == administration.id).with_for_update())
     conn = await _get_connection(connection_id, administration.id, db)
@@ -427,7 +380,7 @@ async def list_orders(
     per_page: int = Query(25, ge=1, le=100),
 ):
     """List imported orders for a connection."""
-    administration = await _require_pro_plan(current_user, db)
+    administration = await _get_administration(current_user, db)
     conn = await _get_connection(connection_id, administration.id, db)
 
     # Count
@@ -484,7 +437,7 @@ async def list_customers(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     """List imported customers for a connection."""
-    administration = await _require_pro_plan(current_user, db)
+    administration = await _get_administration(current_user, db)
     conn = await _get_connection(connection_id, administration.id, db)
 
     result = await db.execute(
@@ -523,7 +476,7 @@ async def list_refunds(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     """List imported refunds for a connection."""
-    administration = await _require_pro_plan(current_user, db)
+    administration = await _get_administration(current_user, db)
     conn = await _get_connection(connection_id, administration.id, db)
 
     result = await db.execute(
@@ -560,7 +513,7 @@ async def list_sync_logs(
     limit: int = Query(20, ge=1, le=100),
 ):
     """List sync history for a connection."""
-    administration = await _require_pro_plan(current_user, db)
+    administration = await _get_administration(current_user, db)
     conn = await _get_connection(connection_id, administration.id, db)
 
     result = await db.execute(

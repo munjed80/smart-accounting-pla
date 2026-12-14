@@ -28,7 +28,7 @@ This guide covers deploying the Smart Accounting Platform using Coolify.
 | `FRONTEND_URL` | ✅ | Public frontend URL (used in emails) | `https://zzpershub.nl` |
 | `CORS_ORIGINS` | ✅ | Allowed CORS origins (must include a public origin) | `https://zzpershub.nl,https://www.zzpershub.nl` |
 | `APP_PUBLIC_URL` | ⚠️ | Public webhook URL; required when Mollie is enabled | `https://api.zzpershub.nl` |
-| `MOLLIE_API_KEY` | ⚠️ | Mollie API key (`test_*` / `live_*`); enables subscriptions | `live_xxx` |
+| `MOLLIE_API_KEY` | ⚠️ | Mollie API key (`test_*` / `live_*`); for legacy payment callbacks and cancellations | `live_xxx` |
 | `MOLLIE_WEBHOOK_SECRET` | ⚠️ | Required when `MOLLIE_API_KEY` is set | `openssl rand -hex 32` |
 | `REDIS_URL` | ❌ | Redis connection (optional, enables Redis-backed features) | `redis://redis:6379/0` |
 | `RESEND_API_KEY` | ❌ | Resend email API key | `re_xxxxx` |
@@ -36,8 +36,6 @@ This guide covers deploying the Smart Accounting Platform using Coolify.
 | `GOCARDLESS_SECRET_KEY` | ❌ | PSD2 bank-data secret key | `…` |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | ❌ | Web Push (only if `VITE_PWA_PUSH=true`) | – |
 | `FORWARDED_ALLOW_IPS` | ⚠️ | Trusted reverse-proxy CIDR for `X-Forwarded-*` headers | `172.16.0.0/12` |
-| `BILLING_FORCE_PAYWALL` | ❌ | Force all ZZP users without ACTIVE subscription to pay | `false` |
-| `BILLING_TRIAL_OVERRIDE_DAYS` | ❌ | Shorten all trials to N days (test mode) | `0` |
 | `GIT_SHA` | ❌ | Git commit SHA for versioning (build arg) | `abc123def` |
 | `BUILD_TIME` | ❌ | ISO 8601 build timestamp (build arg) | `2024-01-15T10:30:00Z` |
 
@@ -218,3 +216,7 @@ Current migrations:
 - Use Coolify's secrets management for sensitive values
 - `ADMIN_WHITELIST` restricts who can have admin role
 - CORS is restricted to configured origins in production
+
+### Switching an existing installation to free access
+
+Deploy the frontend and backend together. New and existing accounts receive free access without a database migration. Previous paywall environment values have no effect. If the installation previously used Mollie, check the merchant dashboard for active recurring subscriptions and pending checkouts, and cancel them before announcing the switch. Deploying the application cannot revoke instructions already held by the payment provider. Keep the Mollie credentials in place while handling historical payments.

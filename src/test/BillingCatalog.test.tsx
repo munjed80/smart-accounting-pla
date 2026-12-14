@@ -1,20 +1,15 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
-import { PREPAID_PLANS, billingCatalog } from '@/lib/billingCatalog'
+import { LandingPage } from '@/pages/LandingPage'
 import { PrijzenPage } from '@/pages/PrijzenPage'
 import { MarketingFooter } from '@/components/marketing/Footer'
 
 afterEach(cleanup)
-it('renders the public price from the same catalog used by checkout', () => {
-  render(<PrijzenPage />)
-  expect(PREPAID_PLANS.map(plan => [plan.months, plan.amount])).toEqual([[1,6],[3,14],[6,25],[12,39]])
-  for (const plan of PREPAID_PLANS) {
-    expect(billingCatalog[plan.code].prepaid).toBe(true)
-    const card = screen.getByRole('heading', { name: plan.label }).closest('article')!
-    expect(card.textContent!.replace(/\s/g, '')).toContain(plan.price.replace(/\s/g, ''))
-  }
-  expect(screen.getByText('Start 3 maanden gratis')).toBeVisible()
-  expect(screen.queryByText(/eerste jaar/)).not.toBeInTheDocument()
+it.each([PrijzenPage, LandingPage])('offers permanent free registration on public pages', Page => {
+  const { container } = render(<Page />)
+  expect(screen.getAllByRole('link', { name: /Maak een gratis account/i })[0]).toHaveAttribute('href', '/register')
+  expect(container.textContent).toMatch(/volledig gratis/i)
+  expect(container.textContent).not.toMatch(/proefperiode|maanden gratis|€\s*(6|14|25|39)\b/i)
 })
 it('does not offer an inactive newsletter subscription or fake social destinations', () => {
   const { container } = render(<MarketingFooter />)

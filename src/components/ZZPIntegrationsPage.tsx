@@ -1,21 +1,17 @@
-import { MONTHLY_PRICE_NL, isPrepaidPlan } from '@/lib/billingCatalog'
 /**
  * ZZP E-commerce Integrations Page
  *
  * Integration Hub for Shopify and WooCommerce.
- * Pro-plan gated: non-Pro users see a clear upgrade prompt.
  */
 import { useState, useEffect, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   integrationsApi,
   salesReviewApi,
-  subscriptionApi,
   type EcommerceConnectionResponse,
   type EcommerceOrderResponse,
   type EcommerceSyncLogResponse,
 } from '@/lib/api'
-import { useEntitlements } from '@/hooks/useEntitlements'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -38,8 +34,6 @@ import {
   CheckCircle,
   Clock,
   Trash,
-  LockSimple,
-  Sparkle,
   CaretRight,
   ArrowCounterClockwise,
   Receipt,
@@ -63,7 +57,6 @@ type DetailTab = 'orders' | 'sync-logs'
 
 export const ZZPIntegrationsPage = () => {
   const queryClient = useQueryClient()
-  const { entitlements, subscription, isLoading: entLoading } = useEntitlements()
 
   // State
   const [connectDialog, setConnectDialog] = useState<ConnectDialogType>(null)
@@ -71,24 +64,17 @@ export const ZZPIntegrationsPage = () => {
   const [detailTab, setDetailTab] = useState<DetailTab>('orders')
   const [disconnectTarget, setDisconnectTarget] = useState<EcommerceConnectionResponse | null>(null)
 
-  // Determine access
-  const canUseIntegrations = entitlements?.can_use_pro_features ?? false
-  const isPro = subscription?.plan_code === 'zzp_pro' || subscription?.plan_code === 'pro' || isPrepaidPlan(subscription?.plan_code)
-  const inTrial = entitlements?.in_trial ?? false
-  const hasAccess = canUseIntegrations && (inTrial || isPro)
 
   // Queries
   const { data: connectionsData, isLoading: connsLoading } = useQuery({
     queryKey: ['ecommerce-connections'],
     queryFn: integrationsApi.listConnections,
-    enabled: hasAccess,
   })
 
   // Sales review summary — used to power workflow steps 3 & 4
   const { data: reviewSummary } = useQuery({
     queryKey: ['sales-review-summary'],
     queryFn: () => salesReviewApi.getSummary(),
-    enabled: hasAccess,
     staleTime: 30_000,
   })
 
@@ -146,14 +132,6 @@ export const ZZPIntegrationsPage = () => {
       },
     ]
   }, [connections, reviewSummary])
-
-  // ============================================================================
-  // Pro-plan gate: show upgrade prompt
-  // ============================================================================
-
-  if (!entLoading && !hasAccess) {
-    return <ProUpgradePrompt />
-  }
 
   return (
     <div className="space-y-6">
@@ -341,65 +319,6 @@ export const ZZPIntegrationsPage = () => {
       })
     }
   }
-}
-
-// ============================================================================
-// Pro upgrade prompt for non-Pro users
-// ============================================================================
-
-function ProUpgradePrompt() {
-  const [activating, setActivating] = useState(false)
-
-  const handleUpgrade = async () => {
-    setActivating(true)
-    try {
-      const result = await subscriptionApi.activateSubscription('zzp_1m')
-      if (result.checkout_url) {
-        window.location.href = result.checkout_url
-        return
-      }
-      toast.success('Abonnement geactiveerd')
-    } catch (err: any) {
-      toast.error('Activatie mislukt', {
-        description: err?.message || 'Er is een fout opgetreden.',
-      })
-    } finally {
-      setActivating(false)
-    }
-  }
-
-  return (
-    <div className="flex flex-col items-center justify-center py-16 px-4 text-center space-y-6">
-      <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-purple-100">
-        <LockSimple className="h-8 w-8 text-purple-600" weight="fill" />
-      </div>
-      <div className="space-y-2 max-w-md">
-        <h2 className="text-xl font-semibold">Webshops verbinden</h2>
-        <p className="text-muted-foreground text-sm">
-          Shopify- en WooCommerce-koppelingen zijn inbegrepen tijdens je proefperiode en bij alle nieuwe looptijden. Kies toegang om verder te gaan.
-        </p>
-      </div>
-      <div className="rounded-lg border border-purple-200 bg-purple-50 p-6 max-w-sm w-full">
-        <div className="flex items-center gap-2 mb-3">
-          <Sparkle className="h-5 w-5 text-purple-600" weight="fill" />
-          <h3 className="font-semibold text-purple-900">ZZPers Hub — {MONTHLY_PRICE_NL} voor 1 maand</h3>
-        </div>
-        <ul className="space-y-1.5 text-sm text-purple-800 text-left mb-4">
-          <li className="flex items-center gap-2"><span className="text-purple-600">✓</span>Shopify & WooCommerce koppeling</li>
-          <li className="flex items-center gap-2"><span className="text-purple-600">✓</span>Automatische orderimport</li>
-          <li className="flex items-center gap-2"><span className="text-purple-600">✓</span>Uren, facturen en btw-overzicht</li>
-          <li className="flex items-center gap-2"><span className="text-purple-600">✓</span>Bestellingen beoordelen vóór het boeken</li>
-        </ul>
-        <Button
-          className="w-full bg-purple-600 hover:bg-purple-700"
-          onClick={handleUpgrade}
-          disabled={activating}
-        >
-          {activating ? 'Bezig...' : 'Kies toegang'}
-        </Button>
-      </div>
-    </div>
-  )
 }
 
 // ============================================================================

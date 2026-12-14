@@ -1,4 +1,3 @@
-import { MONTHLY_PRICE_NL } from '@/lib/billingCatalog'
 import { useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 
@@ -45,9 +44,9 @@ const faqItems: FaqItem[] = [
       "Ja. Via 'Boekhouder' in het menu nodig je je accountant of boekhouder uit met diens e-mailadres. Na acceptatie krijgt de boekhouder leestoegang tot jouw dossier. Je behoudt altijd de controle en kunt de toegang op elk moment intrekken.",
   },
   {
-    question: 'Wat kost het na de proefperiode?',
+    question: 'Wat kost ZZPers Hub?',
     answer:
-      `De eerste drie maanden zijn volledig gratis — geen creditcard nodig bij aanmelding. Daarna is ZZPers Hub ${MONTHLY_PRICE_NL} per maand. Je kiest een looptijd en betaalt die in één keer. Er is geen automatische verlenging.`,
+      'ZZPers Hub is volledig gratis voor zzp’ers en boekhouders, ook als je al een account hebt.',
   },
   // Getting started (detail)
   {
@@ -79,14 +78,14 @@ const faqItems: FaqItem[] = [
   },
   // Payments
   {
-    question: 'Hoe werkt de gratis proefperiode?',
+    question: 'Heb ik betaalgegevens nodig?',
     answer:
-      'Je krijgt 3 maanden gratis toegang tot alle functies, zonder creditcard bij aanmelding. Na 3 maanden wordt je account automatisch beperkt tot alleen-lezen modus tenzij je een abonnement activeert. Je gegevens blijven bewaard. Je ontvangt een herinnering per e-mail voor het einde van de proefperiode.',
+      'Nee. Je kunt je direct registreren en alle functies gebruiken zonder betaalgegevens.',
   },
   {
-    question: 'Hoe activeer of annuleer ik mijn abonnement?',
+    question: 'Wat gebeurt er met mijn oude doorlopende betaling?',
     answer:
-      "Ga naar 'Instellingen' → 'Abonnement' om je abonnement te activeren. De betaling verloopt via Mollie (iDEAL, creditcard). Je kunt op elk moment opzeggen via dezelfde pagina; je toegang blijft actief tot het einde van de betaalde periode. Er zijn geen opzegtermijnen of boetes.",
+      "Heb je nog een doorlopende betaling uit een eerder abonnement? In Instellingen kun je die stopzetten. Je houdt gratis toegang tot je administratie.",
   },
   // Data/export
   {

@@ -131,29 +131,3 @@ async def test_wrong_payment_amount_or_currency_never_grants_access(db_session, 
     with pytest.raises(ValueError, match='mismatch'):
         await service._apply_prepaid_payment(db_session, sub, resource)
     assert sub.status == SubscriptionStatus.TRIALING
-
-
-@pytest.mark.asyncio
-async def test_prepaid_expiry_is_enforced_without_provider_callback(db_session, prepaid_setup):
-    _, administration, sub = prepaid_setup
-    await service._apply_prepaid_payment(db_session, sub, payment(sub))
-    sub.current_period_end = datetime.now(timezone.utc) - timedelta(seconds=1)
-    await db_session.commit()
-    result = await subscription_service.compute_entitlements(db_session, administration.id)
-    assert not result.can_use_pro_features
-    assert not result.is_paid
-    assert result.status == 'EXPIRED'
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize('code', sorted(PREPAID_PLAN_CODES))
-async def test_each_prepaid_plan_includes_store_import_and_review(db_session, prepaid_setup, code):
-    from types import SimpleNamespace
-    from app.api.v1 import zzp_integrations, zzp_ecommerce_review
-    user, administration, _ = prepaid_setup
-    entitlements = SimpleNamespace(is_paid=True, in_trial=False, can_use_pro_features=True, plan_code=code)
-    for module in [zzp_integrations, zzp_ecommerce_review]:
-        with patch.object(module, '_get_administration', return_value=administration), patch.object(
-            subscription_service, 'compute_entitlements', return_value=entitlements
-        ):
-            assert await module._require_pro_plan(user, db_session) is administration

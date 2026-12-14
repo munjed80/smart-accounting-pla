@@ -1,5 +1,4 @@
 import { BRAND_NAME } from '@/lib/brand'
-import { MONTHLY_PRICE_NL } from '@/lib/billingCatalog'
 /**
  * Dutch (nl-NL) translations for ZZP-HUB Smart Accounting Platform
  * 
@@ -124,7 +123,7 @@ export const nl = {
     createAccountCta: "Maak er nu één aan",
     haveAccount: "Al een account?",
     loginCta: "Log hier in",
-    trialInfo: `3 maanden gratis. Daarna vanaf ${MONTHLY_PRICE_NL} per periode.`,
+    freeAccessInfo: "Volledig gratis, zonder einddatum of betaalgegevens.",
     showPassword: "Wachtwoord tonen",
     hidePassword: "Wachtwoord verbergen",
     secureLogin: "Beveiligde verbinding",
@@ -2581,7 +2580,7 @@ export const nl = {
     whyDifferent: "Waarom dit systeem anders is",
     
     // CTAs
-    startZzp: "Start 3 maanden gratis",
+    startZzp: "Maak een gratis account",
     contactAccountants: "Contact voor accountants",
     
     // Status badges
@@ -2714,8 +2713,6 @@ export const nl = {
     title: "Webshop Integraties",
     menuLabel: "Integraties",
     description: "Koppel je webshop en importeer bestellingen, klanten en restitutie automatisch.",
-    proRequired: "Pro-abonnement vereist",
-    proRequiredDescription: "E-commerce integraties zoals Shopify en WooCommerce zijn beschikbaar met het Pro-abonnement. Upgrade om je webshop te koppelen.",
     // Workflow steps
     workflowStep1: "Webshop koppelen",
     workflowStep1Desc: "Verbind Shopify of WooCommerce",
@@ -2752,7 +2749,6 @@ export const nl = {
     generating: "Bezig met genereren...",
     generateSuccess: "Boekingen gegenereerd",
     noMappings: "Geen records gevonden. Synchroniseer eerst je webshop en genereer boekingen.",
-    proRequired: "Pro-abonnement vereist",
     // Empty state
     emptyTitle: "Nog geen webshop boekingen",
     emptyNoConnection: "Je hebt nog geen webshop verbonden. Koppel eerst je Shopify of WooCommerce winkel via Integraties.",

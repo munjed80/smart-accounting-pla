@@ -34,7 +34,7 @@ test('homepage fits the viewport, has real destinations and an isolated light pa
     expect(await page.locator(target!).count()).toBe(1)
   }
   await expect(
-    page.getByRole('link', { name: 'Start 3 maanden gratis' }).first(),
+    page.getByRole('link', { name: 'Maak een gratis account' }).first(),
   ).toHaveAttribute('href', '/register')
   await expect(page.locator('.lp-login')).toHaveAttribute('href', '/login')
   const background = await page
@@ -136,7 +136,7 @@ test('public root renders the homepage without an authenticated session', async 
     page.getByRole('tab', { name: 'Facturen', exact: true }),
   ).toBeVisible()
   expect(errors).toEqual([])
-  await page.getByRole('link', { name: 'Start 3 maanden gratis' }).first().click()
+  await page.getByRole('link', { name: 'Maak een gratis account' }).first().click()
   await expect(page).toHaveURL(/\/register$/)
   await expect(page.locator('#register-name')).toBeVisible()
   await page.goBack()
@@ -226,7 +226,7 @@ test('unverified login can request a new activation link after API error convers
 })
 
 
-test('public pricing and product coverage match the prepaid catalog', async ({ page }, testInfo) => {
+test('free access and included features are visible on both public pages', async ({ page }, testInfo) => {
   await page.goto('/')
   for (const label of ['Overzicht','Klanten','Facturen','Offertes','Uitgaven','Uren','Agenda']) {
     await expect(page.locator('#werkplek').getByRole('heading', { name: label, exact: true })).toBeVisible()
@@ -235,12 +235,13 @@ test('public pricing and product coverage match the prepaid catalog', async ({ p
   for (const provider of ['Shopify','WooCommerce']) await expect(page.locator('#koppelingen').getByRole('heading', { name: provider })).toBeVisible()
   await expect(page.locator('footer')).not.toContainText(/KvK/i)
   await page.locator('#koppelingen').screenshot({ path: testInfo.outputPath('brand-store-integrations.png') })
-  await page.locator('.lp-paid-periods').screenshot({ path: testInfo.outputPath('brand-prepaid-home.png') })
+  await page.locator('#prijzen').screenshot({ path: testInfo.outputPath('brand-free-home.png') })
   await page.goto('/prijzen')
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Eerst drie maanden gratis')
-  for (const amount of ['€ 6','€ 14','€ 25','€ 39']) await expect(page.locator('.prepaid-plan-price').filter({ hasText: amount })).toHaveCount(1)
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('volledig gratis')
+  await expect(page.getByRole('link', { name: 'Maak een gratis account' })).toHaveAttribute('href', '/register')
+  await expect(page.locator('main')).not.toContainText(/proefperiode|maanden gratis|kies je looptijd/i)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  await page.screenshot({ path: testInfo.outputPath('brand-prepaid-pricing.png'), fullPage: true })
+  await page.screenshot({ path: testInfo.outputPath('brand-free-pricing.png'), fullPage: true })
 })
 
 test('start guide plays, pauses, seeks and navigates all five steps', async ({ page }) => {

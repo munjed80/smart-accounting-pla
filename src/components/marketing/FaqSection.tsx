@@ -16,7 +16,7 @@ const faqItems: FaqItem[] = [
   {
     question: 'Hoe maak ik gratis een factuur?',
     answer:
-      "Maak een gratis account aan op ZZPers Hub — geen creditcard nodig. Ga daarna naar 'Facturen' en klik op '+ Nieuwe factuur'. Vul de klantgegevens in, voeg regelitems toe met omschrijving en bedrag, kies het btw-tarief en klik op 'Versturen'. Jouw professionele factuur wordt direct als PDF verstuurd naar de klant.",
+      "Maak een gratis account aan en vul je bedrijfsprofiel in. Ga naar 'Klanten', voeg een klant toe en kies 'Maak factuur voor deze klant'. Vul de werkzaamheden, het aantal, het tarief en de btw in. Kies 'Factuur opslaan'. Je kunt nu het concept downloaden of na controle van het e-mailadres op 'Nu verzenden' klikken.",
   },
   {
     question: "Is ZZPers Hub geschikt voor zzp'ers?",
@@ -52,7 +52,7 @@ const faqItems: FaqItem[] = [
   {
     question: 'Hoe maak ik mijn eerste factuur aan?',
     answer:
-      "Ga naar 'Facturen' in het zijmenu en klik op '+ Nieuwe factuur'. Vul de klantgegevens in (of selecteer een bestaande klant), voeg regelitems toe met omschrijving, aantal en bedrag, en kies het btw-tarief (21%, 9% of 0%). Klik op 'Opslaan als concept' om op te slaan, of op 'Versturen' om de factuur direct als PDF naar de klant te e-mailen.",
+      "Ga naar 'Facturen' en klik op 'Nieuwe factuur'. Kies de klant en vul de factuurregels en het btw-tarief in. Controleer het voorbeeld en kies 'Factuur opslaan'. Controleer daarna de ontvanger en het bedrag. Met 'Nu verzenden' stuur je de factuur als PDF naar de klant.",
   },
   {
     question: 'Hoe voeg ik uitgaven toe en upload ik bonnetjes?',

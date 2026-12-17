@@ -120,7 +120,7 @@ it('prepares an unsaved invoice and cancelling never calls create', async () => 
   vi.mocked(api.zzpApi.customers.list).mockResolvedValue({ customers: [customer], total: 1 } as any)
   vi.mocked(api.zzpApi.profile.get).mockResolvedValue({} as any)
   render(<ZZPInvoicesPage />)
-  const generate = await screen.findByRole('button', { name: 'zzpInvoices.generateInvoice' })
+  const generate = await screen.findByRole('button', { name: 'zzpInvoices.newInvoice' })
   await waitFor(() => expect(generate).not.toBeDisabled())
   fireEvent.click(generate)
   const dialog = await screen.findByRole('dialog')

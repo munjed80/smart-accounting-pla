@@ -1,3 +1,4 @@
+import { ZZPCustomersPage } from '../../src/components/ZZPCustomersPage'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -26,6 +27,8 @@ function Workspace() {
   }, [])
   const page = path.startsWith('/zzp/belastinghulp/btw') ? (
     <ZZPBtwAangiftePage />
+  ) : path.startsWith('/zzp/customers') ? (
+    <ZZPCustomersPage />
   ) : path.startsWith('/zzp/invoices') ? (
     <ZZPInvoicesPage />
   ) : path.startsWith('/zzp/expenses') ? (

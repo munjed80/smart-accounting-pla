@@ -1,3 +1,4 @@
+import { canEmailInvoice, InvoiceDeliveryDialog } from './InvoiceDeliveryDialog'
 import { InvoiceCorrections } from './InvoiceCorrections'
 import { useQuickCreate } from '@/hooks/useQuickCreate'
 import { invoiceDecimal, invoicePriceCents, invoiceLineAmounts } from '@/lib/invoiceMoney'
@@ -121,7 +122,6 @@ import {
 import { parseApiError } from '@/lib/utils'
 import { t } from '@/i18n'
 import { toast } from 'sonner'
-import { useDebounce } from '@/hooks/useDebounce'
 import { useDelayedLoading } from '@/hooks/useDelayedLoading'
 import { useQueryFilters } from '@/hooks/useQueryFilters'
 import { filterInvoices, InvoiceFilters } from '@/lib/filtering'
@@ -453,6 +453,7 @@ export const InvoiceFormDialog = ({
     newLines[index] = { ...newLines[index], [field]: value }
     setLines(newLines)
     setLinesError('')
+    setActionError('')
   }
 
   // Calculate line total (for display)
@@ -514,6 +515,7 @@ export const InvoiceFormDialog = ({
   }
 
   const handleSave = async () => {
+    if (isSubmitting || isPreviewing || isReadOnly) return
     let hasError = false
 
     // Validate customer (required for both new and edit invoices)
@@ -546,7 +548,7 @@ export const InvoiceFormDialog = ({
     }
 
     if (hasError || !validLines) {
-      toast.error(t('zzpInvoices.formValidationError'))
+      setActionError(t('zzpInvoices.formValidationError'))
       return
     }
 
@@ -604,23 +606,15 @@ export const InvoiceFormDialog = ({
     finally { setIsPreviewing(false) }
   }
 
-  const hasValidLines = lines.some(line => 
-    line.description.trim() && 
-    (invoiceDecimal(line.quantity)?.toNumber() ?? 0) > 0 &&
-    (invoicePriceCents(line.unitPrice) ?? 0) > 0
-  )
-
-  const isFormValid = (isEdit || customerId) && issueDate && hasValidLines
-
   // For non-draft invoices, form is read-only
   const formDisabled = isSubmitting || isPreviewing || isReadOnly
 
   return (
     <>
     <Dialog open={open} onOpenChange={requestOpenChange}>
-      <DialogContent className="flex max-h-[94dvh] flex-col overflow-hidden sm:max-w-4xl">
+      <DialogContent className="flex flex-col overflow-hidden sm:max-w-4xl">
         <DialogHeader className="pb-4 border-b border-border/50">
-          <DialogTitle className="flex items-center gap-3 text-xl">
+          <DialogTitle className="flex flex-wrap items-center gap-2 pr-6 text-xl">
             <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
               {isReadOnly ? (
                 <Eye size={24} className="text-primary" weight="duotone" />
@@ -634,7 +628,7 @@ export const InvoiceFormDialog = ({
                 ? t('zzpInvoices.editInvoice') 
                 : t('zzpInvoices.newInvoice')}
             {invoice && (
-              <span className="font-mono text-sm text-muted-foreground">
+              <span className="break-all font-mono text-sm text-muted-foreground">
                 {invoice.invoice_number}
               </span>
             )}
@@ -655,12 +649,13 @@ export const InvoiceFormDialog = ({
               <Users size={14} className="text-muted-foreground" />
               {t('zzpInvoices.formCustomer')} <span className="text-destructive">*</span>
             </Label>
-            {!isReadOnly && <Input aria-label="Zoek klant" placeholder="Zoek klant op naam of e-mail" value={customerSearch} onChange={event => setCustomerSearch(event.target.value)} disabled={formDisabled} />}
+            {!isReadOnly && activeCustomers.length > 1 && <Input aria-label="Zoek klant" placeholder="Zoek klant op naam of e-mail" value={customerSearch} onChange={event => setCustomerSearch(event.target.value)} disabled={formDisabled} />}
             <Select value={customerId} onValueChange={(value) => {
               setCustomerId(value)
+              setCustomerSearch('')
               setCustomerError('')
             }} disabled={formDisabled}>
-              <SelectTrigger className={`h-11 ${customerError ? 'border-destructive focus-visible:ring-destructive' : ''}`}>
+              <SelectTrigger aria-label="Klant" className={`h-11 w-full min-w-0 ${customerError ? 'border-destructive focus-visible:ring-destructive' : ''}`}>
                 <SelectValue placeholder={t('zzpInvoices.formCustomerPlaceholder')} />
               </SelectTrigger>
               <SelectContent>
@@ -673,7 +668,7 @@ export const InvoiceFormDialog = ({
                     <SelectItem key={customer.id} value={String(customer.id)}>
                       <div className="flex items-center gap-2">
                         <Users size={14} className="text-muted-foreground" />
-                        {customer.name}
+                        <span className="truncate">{customer.name}{customer.email ? ` · ${customer.email}` : ''}</span>
                       </div>
                     </SelectItem>
                   ))
@@ -686,7 +681,7 @@ export const InvoiceFormDialog = ({
                 {customerError}
               </p>
             )}
-            {isEdit && invoice && (
+            {isEdit && invoice && !isReadOnly && (
               <p className="text-xs text-muted-foreground flex items-center gap-1">
                 <Info size={12} />
                 Je kunt de klant wijzigen indien nodig
@@ -813,6 +808,7 @@ export const InvoiceFormDialog = ({
                     <div className="col-span-5">
                       <Input
                         placeholder={t('zzpInvoices.lineDescriptionPlaceholder')}
+                        aria-label={`Omschrijving regel ${index + 1}`}
                         value={line.description}
                         onChange={(e) => updateLine(index, 'description', e.target.value)}
                         disabled={formDisabled}
@@ -824,6 +820,7 @@ export const InvoiceFormDialog = ({
                         type="text"
                         inputMode="decimal"
                         placeholder="1"
+                        aria-label={`Aantal regel ${index + 1}`}
                         value={line.quantity}
                         onChange={(e) => updateLine(index, 'quantity', e.target.value.replace(/[^0-9,.]/g, ''))}
                         disabled={formDisabled}
@@ -837,6 +834,7 @@ export const InvoiceFormDialog = ({
                           type="text"
                           inputMode="decimal"
                           placeholder="0,00"
+                          aria-label={`Prijs regel ${index + 1}`}
                           value={line.unitPrice}
                           onChange={(e) => updateLine(index, 'unitPrice', e.target.value.replace(/[^0-9,.]/g, ''))}
                           disabled={formDisabled}
@@ -850,7 +848,7 @@ export const InvoiceFormDialog = ({
                         onValueChange={(value) => updateLine(index, 'vatRate', value)}
                         disabled={formDisabled}
                       >
-                        <SelectTrigger className="h-9">
+                        <SelectTrigger aria-label={`BTW regel ${index + 1}`} className="h-9">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -869,9 +867,10 @@ export const InvoiceFormDialog = ({
                           type="button"
                           variant="ghost"
                           size="sm"
+                          aria-label={`Verwijder regel ${index + 1}`}
                           onClick={() => removeLine(index)}
                           disabled={formDisabled}
-                          className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 text-destructive hover:text-destructive"
+                          className="h-8 w-8 p-0 text-destructive hover:text-destructive"
                         >
                           <X size={14} />
                         </Button>
@@ -890,6 +889,7 @@ export const InvoiceFormDialog = ({
                           type="button"
                           variant="ghost"
                           size="sm"
+                          aria-label={`Verwijder regel ${index + 1}`}
                           onClick={() => removeLine(index)}
                           disabled={formDisabled}
                           className="h-6 w-6 p-0 text-destructive hover:text-destructive"
@@ -900,6 +900,7 @@ export const InvoiceFormDialog = ({
                     </div>
                     <Input
                       placeholder={t('zzpInvoices.lineDescriptionPlaceholder')}
+                      aria-label={`Omschrijving regel ${index + 1}`}
                       value={line.description}
                       onChange={(e) => updateLine(index, 'description', e.target.value)}
                       disabled={formDisabled}
@@ -911,6 +912,7 @@ export const InvoiceFormDialog = ({
                         <Input
                           type="text"
                           inputMode="decimal"
+                          aria-label={`Aantal regel ${index + 1}`}
                           value={line.quantity}
                           onChange={(e) => updateLine(index, 'quantity', e.target.value.replace(/[^0-9,.]/g, ''))}
                           disabled={formDisabled}
@@ -924,6 +926,7 @@ export const InvoiceFormDialog = ({
                           <Input
                             type="text"
                             inputMode="decimal"
+                            aria-label={`Prijs regel ${index + 1}`}
                             value={line.unitPrice}
                             onChange={(e) => updateLine(index, 'unitPrice', e.target.value.replace(/[^0-9,.]/g, ''))}
                             disabled={formDisabled}
@@ -938,7 +941,7 @@ export const InvoiceFormDialog = ({
                           onValueChange={(value) => updateLine(index, 'vatRate', value)}
                           disabled={formDisabled}
                         >
-                          <SelectTrigger className="h-9">
+                          <SelectTrigger aria-label={`BTW regel ${index + 1}`} className="h-9">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -1084,7 +1087,7 @@ export const InvoiceFormDialog = ({
         </div>
 
         {actionError && <p role="alert" className="text-sm text-destructive">{actionError}</p>}
-        <DialogFooter className="shrink-0 pt-4 border-t border-border/50 gap-2 sm:gap-0">
+        <DialogFooter className="shrink-0 grid grid-cols-2 sm:flex pt-3 border-t border-border/50 gap-2">
           <Button 
             variant="outline" 
             onClick={() => requestOpenChange(false)}
@@ -1094,12 +1097,12 @@ export const InvoiceFormDialog = ({
             {isReadOnly ? t('common.close') : t('common.cancel')}
           </Button>
           {isReadOnly && <Button onClick={handleDownloadSaved} disabled={isSubmitting || isPreviewing}>PDF downloaden</Button>}
-          <Button variant="outline" onClick={handlePreview} disabled={isSubmitting || isPreviewing}>{isPreviewing ? 'PDF laden...' : 'Voorbeeld PDF'}</Button>
+          <Button variant="outline" className={isReadOnly ? 'col-span-2 h-11' : 'h-11'} onClick={handlePreview} disabled={isSubmitting || isPreviewing}>{isPreviewing ? 'PDF laden...' : 'Voorbeeld PDF'}</Button>
           {!isReadOnly && (
             <Button
               onClick={handleSave}
-              disabled={isSubmitting || isPreviewing || !isFormValid}
-              className="h-11 min-w-[140px]"
+              disabled={isSubmitting || isPreviewing}
+              className="col-span-2 h-11 min-w-[140px]"
             >
               {isSubmitting ? (
                 <>
@@ -1110,6 +1113,7 @@ export const InvoiceFormDialog = ({
                 <>
                   <CheckCircle size={18} className="mr-2" weight="fill" />
                   {t('zzpInvoices.saveInvoice')}
+                  <span className="sm:hidden tabular-nums" aria-hidden="true">· {formatAmountEUR(calculatedTotals.total)}</span>
                 </>
               )}
             </Button>
@@ -1194,10 +1198,10 @@ const EmptyState = ({ onAddInvoice, hasCustomers }: { onAddInvoice: () => void; 
       <p className="text-muted-foreground mb-8 max-w-md">
         {t('zzpInvoices.noInvoicesDescription')}
       </p>
-      <Button onClick={onAddInvoice} size="lg" className="gap-2 h-12 px-6" disabled={!hasCustomers}>
+      {hasCustomers && <Button onClick={onAddInvoice} size="lg" className="gap-2 h-12 px-6">
         <Plus size={20} weight="bold" />
         {t('zzpInvoices.addFirstInvoice')}
-      </Button>
+      </Button>}
     </CardContent>
   </Card>
 )
@@ -1263,7 +1267,7 @@ const InvoiceCard = ({
           <Select
             value={invoice.status}
             onValueChange={(value) => onStatusChange(value as 'sent' | 'paid' | 'cancelled')}
-            disabled={isUpdatingStatus}
+            disabled={isUpdatingStatus || !!invoice.credited_cents}
           >
             {/*
               Mobile: compact pill (status badge + chevron only) so the actions stay
@@ -1285,7 +1289,6 @@ const InvoiceCard = ({
             <SelectContent>
               <SelectItem value="sent">{t('zzpInvoices.statusSent')}</SelectItem>
               <SelectItem value="paid">{t('zzpInvoices.statusPaid')}</SelectItem>
-              <SelectItem value="cancelled">{t('zzpInvoices.statusCancelled')}</SelectItem>
             </SelectContent>
           </Select>
         )}
@@ -1306,23 +1309,6 @@ const InvoiceCard = ({
             {canEdit ? <PencilSimple size={16} /> : <Eye size={16} />}
             <span className="hidden sm:inline">{canEdit ? t('common.edit') : t('common.view')}</span>
           </Button>
-          <Button variant="ghost" size="sm" onClick={onDownloadPdf} disabled={isDownloading}
-            aria-label={`${t('zzpInvoices.downloadPdf')} ${invoice.invoice_number}`}
-            title={t('zzpInvoices.downloadPdf')} className="h-9 w-9 p-0">
-            {isDownloading ? <SpinnerGap size={16} className="animate-spin" /> : <Download size={16} />}
-          </Button>
-          {(invoice.status === 'draft' || invoice.status === 'cancelled') && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onDelete}
-              aria-label={t('common.delete')}
-              title={t('common.delete')}
-              className="h-9 px-3 gap-2 text-destructive hover:text-destructive"
-            >
-              <TrashSimple size={16} />
-            </Button>
-          )}
           {/* More actions dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -1361,21 +1347,6 @@ const InvoiceCard = ({
               {/* Status actions separator */}
               <DropdownMenuSeparator />
               
-              {/* Send invoice - only for draft invoices */}
-              {invoice.status === 'draft' && (
-                <DropdownMenuItem onClick={(event) => {
-                  event.stopPropagation()
-                  onSendInvoice()
-                }} disabled={isUpdatingStatus}>
-                  {isUpdatingStatus ? (
-                    <SpinnerGap size={16} className="mr-2 animate-spin" />
-                  ) : (
-                    <PaperPlaneTilt size={16} className="mr-2" />
-                  )}
-                  {t('zzpInvoices.sendInvoice')}
-                </DropdownMenuItem>
-              )}
-
               {/* Cancel invoice - for draft invoices (backend supports draft → cancelled) */}
               {invoice.status === 'draft' && (
                 <DropdownMenuItem onClick={(event) => {
@@ -1457,6 +1428,17 @@ const InvoiceCard = ({
           </DropdownMenu>
         </div>
       </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button variant="outline" className="h-11 flex-1 gap-2" onClick={onDownloadPdf} disabled={isDownloading}
+          aria-label={`PDF downloaden ${invoice.invoice_number}`}>
+          {isDownloading ? <SpinnerGap className="animate-spin" /> : <Download />} PDF
+        </Button>
+        {canEmailInvoice(invoice) && (
+          <Button className="h-11 flex-1 gap-2" onClick={onSendInvoice} disabled={isUpdatingStatus}>
+            <PaperPlaneTilt /> {invoice.status === 'draft' ? 'Verzenden' : 'Opnieuw verzenden'}
+          </Button>
+        )}
+      </div>
     </CardContent>
   </Card>
 )
@@ -1529,24 +1511,22 @@ const ZZPInvoicesPageContent = () => {
   
   const showLoading = useDelayedLoading(isLoading, 300, invoices.length > 0)
   
-  // Pre-selected customer ID from URL (for CTA from customers page)
-  const [preSelectedCustomerId, setPreSelectedCustomerId] = useState<string | null>(null)
   // Customer ID to pass to dialog (keeps value until dialog closes)
   const [dialogCustomerId, setDialogCustomerId] = useState<string | null>(null)
   
-  // Debounced search for better performance
-  const debouncedSearch = useDebounce(searchQuery, 300)
-
+  // Debounce user input only. Clearing a filter cancels any pending search.
+  const searchTimer = useRef<number | undefined>(undefined)
   useEffect(() => {
     setSearchQuery(filters.q)
+    return () => window.clearTimeout(searchTimer.current)
   }, [filters.q])
 
-  useEffect(() => {
-    if (debouncedSearch !== filters.q) {
-      setFilter('q', debouncedSearch)
-    }
-  }, [debouncedSearch, filters.q, setFilter])
-  
+  const changeSearch = (value: string) => {
+    setSearchQuery(value)
+    window.clearTimeout(searchTimer.current)
+    searchTimer.current = window.setTimeout(() => setFilter('q', value), 300)
+  }
+
   const pagination = useServerPagination(JSON.stringify([user?.id, filters]))
   const [serverStats, setServerStats] = useState<Awaited<ReturnType<typeof zzpApi.invoices.list>>['stats']>()
   const listOptions = useMemo(() => ({ limit: pagination.pageSize, offset: pagination.offset,
@@ -1562,6 +1542,7 @@ const ZZPInvoicesPageContent = () => {
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingInvoice, setEditingInvoice] = useState<ZZPInvoice | undefined>()
   const [viewingInvoice, setViewingInvoice] = useState<ZZPInvoice | undefined>()
+  const [delivery, setDelivery] = useState<{ invoice: ZZPInvoice; customer?: ZZPCustomer; justSaved: boolean } | null>(null)
   const [deletingInvoice, setDeletingInvoice] = useState<ZZPInvoice | undefined>()
   
   // PDF download state - tracks which invoice is currently downloading
@@ -1598,13 +1579,6 @@ const ZZPInvoicesPageContent = () => {
     void loadMonthlyData(monthlyPeriod)
   }, [monthlyPeriod, monthlyRefreshKey, loadMonthlyData])
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    const customerId = params.get('customer_id')
-    if (customerId) {
-      setPreSelectedCustomerId(customerId)
-      setFilter('customer_id', customerId)
-    }
-    
     // Check for invoice ID in URL path: /zzp/invoices/:id
     const pathParts = window.location.pathname.split('/')
     const invoicesIndex = pathParts.indexOf('invoices')
@@ -1733,19 +1707,6 @@ const ZZPInvoicesPageContent = () => {
     loadData()
   }, [loadData])
   
-  // Auto-open form when pre-selected customer ID is set and data is loaded
-  useEffect(() => {
-    if (preSelectedCustomerId && customers.length > 0 && !isLoading) {
-      // Check if customer exists
-      const customer = customers.find(c => c.id === preSelectedCustomerId)
-      if (customer && customer.status === 'active') {
-        setDialogCustomerId(preSelectedCustomerId)
-        setIsFormOpen(true)
-      }
-      setPreSelectedCustomerId(null) // Clear URL param after opening
-    }
-  }, [preSelectedCustomerId, customers, isLoading])
-  
   useEffect(() => {
     if (!preSelectedInvoiceId) return
     let cancelled = false
@@ -1776,10 +1737,8 @@ const ZZPInvoicesPageContent = () => {
     return { total, draft, sent, paid, overdue, totalAmount, paidAmount, openAmount }
   }, [invoices, serverStats])
 
-  // Filter invoices based on search and status
-  const filteredInvoices = useMemo(() => {
-    return invoices
-  }, [invoices, filters, debouncedSearch])
+  // Search and filters are applied by the server.
+  const filteredInvoices = invoices
 
   const activeFilterChips = useMemo(() => {
     const chips: Array<{ key: keyof InvoiceFilters; label: string }> = []
@@ -1808,13 +1767,17 @@ const ZZPInvoicesPageContent = () => {
     return activeCustomers.length > 0
   }, [activeCustomers])
 
+  const reviewDelivery = useCallback((invoice: ZZPInvoice, justSaved = false) => {
+    setDelivery({ invoice, customer: customerMap.get(invoice.customer_id), justSaved })
+  }, [customerMap])
+
   // Handle adding/editing invoice
   const handleSaveInvoice = useCallback(async (data: ZZPInvoiceCreate, isEdit: boolean, creationKey?: string) => {
     try {
       if (isEdit && editingInvoice) {
         const wasCancelled = editingInvoice.status === 'cancelled'
         // Update existing (if cancelled, backend auto-restores to draft)
-        await zzpApi.invoices.update(editingInvoice.id, {
+        const saved = await zzpApi.invoices.update(editingInvoice.id, {
           customer_id: data.customer_id,
           invoice_number: data.invoice_number,
           issue_date: data.issue_date,
@@ -1823,26 +1786,27 @@ const ZZPInvoicesPageContent = () => {
           notes: data.notes,
           lines: data.lines,
         })
-        toast.success(wasCancelled ? t('zzpInvoices.savedAndRestoredToConcept') : t('zzpInvoices.invoiceSaved'))
+        if (wasCancelled) toast.success(t('zzpInvoices.savedAndRestoredToConcept'))
+        reviewDelivery(saved, true)
       } else {
         // Create new
         const saved = await zzpApi.invoices.create(data, creationKey)
-        toast.success(t('zzpInvoices.invoiceSaved'), { action: { label: 'Open factuur', onClick: () => navigateTo(`/zzp/invoices/${saved.id}`) } })
+        reviewDelivery(saved, true)
         // Emit onboarding event so the tour can auto-advance
         window.dispatchEvent(new CustomEvent('onboarding:invoice_created'))
       }
 
       setIsFormOpen(false)
+      setDialogCustomerId(null)
       setEditingInvoice(undefined)
-      // Reload data
-      await loadData()
+      // Refresh when the delivery dialog closes or sends.
       setMonthlyRefreshKey(k => k + 1)
     } catch (err) {
       console.error('Failed to save invoice:', err)
       toast.error(parseApiError(err))
       throw err // Re-throw so the dialog knows it failed
     }
-  }, [editingInvoice, loadData])
+  }, [editingInvoice, reviewDelivery])
 
   // Handle quick status change
   const handleStatusChange = useCallback(async (invoice: ZZPInvoice, newStatus: 'sent' | 'paid' | 'cancelled') => {
@@ -1871,28 +1835,6 @@ const ZZPInvoicesPageContent = () => {
       setMonthlyRefreshKey(k => k + 1)
     } catch (err) {
       console.error('Failed to restore invoice to concept:', err)
-      toast.error(parseApiError(err))
-    } finally {
-      setUpdatingStatusInvoiceId(null)
-    }
-  }, [loadData, t])
-
-  // Handle send invoice (draft → sent)
-  const handleSendInvoice = useCallback(async (invoice: ZZPInvoice) => {
-    setUpdatingStatusInvoiceId(invoice.id)
-    try {
-      toast.info(t('common.sending'))
-      const result = await zzpApi.invoices.sendEmail(invoice.id)
-      // Check if email was actually sent or just status updated
-      if (('_email_status' in result ? result._email_status : undefined) === 'not_configured') {
-        toast.success('Status bijgewerkt (e-mail niet geconfigureerd)')
-      } else {
-        toast.success(t('zzpInvoices.invoiceSent'))
-      }
-      await loadData()
-      setMonthlyRefreshKey(k => k + 1)
-    } catch (err) {
-      console.error('Failed to send invoice:', err)
       toast.error(parseApiError(err))
     } finally {
       setUpdatingStatusInvoiceId(null)
@@ -2050,27 +1992,19 @@ const ZZPInvoicesPageContent = () => {
     }
   }, [loadData])
 
-  // Open form for new invoice
   const openNewForm = useCallback(() => {
-    setEditingInvoice(undefined)
-    setViewingInvoice(undefined)
-    setIsFormOpen(true)
-  }, [])
-
-  useQuickCreate('new', openNewForm, !isLoading && !!user?.id)
-
-  // Prepare an unsaved form. Only an explicit save may create a database invoice.
-  const handleGenerateInvoice = useCallback(() => {
-    if (activeCustomers.length === 0) {
-      toast.error(t('zzpInvoices.noActiveCustomers'))
+    if (!hasActiveCustomers) {
+      navigateTo('/zzp/customers?action=new')
       return
     }
-    const customer = [...activeCustomers].sort((a, b) => a.name.localeCompare(b.name))[0]
-    setDialogCustomerId(customer.id)
+    const selected = activeCustomers.find(customer => customer.id === filters.customer_id)
+    setDialogCustomerId(selected?.id ?? null)
     setEditingInvoice(undefined)
     setViewingInvoice(undefined)
     setIsFormOpen(true)
-  }, [activeCustomers])
+  }, [activeCustomers, filters.customer_id, hasActiveCustomers])
+
+  useQuickCreate('new', openNewForm, !isLoading && loadState === 'success' && !!user?.id)
 
   // Open form for editing (only for draft invoices)
   const openEditForm = useCallback((invoice: ZZPInvoice) => {
@@ -2103,24 +2037,15 @@ const ZZPInvoicesPageContent = () => {
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-            <Button
-              onClick={handleGenerateInvoice}
-              variant="secondary"
-              className="gap-2 h-10 sm:h-11 w-full sm:w-auto"
-              disabled={!hasActiveCustomers}
-            >
-              <Receipt size={18} weight="bold" />
-              {t('zzpInvoices.generateInvoice')}
-            </Button>
-            <Button onClick={openNewForm} className="gap-2 h-10 sm:h-11 w-full sm:w-auto" disabled={!hasActiveCustomers} data-onboarding="new-invoice-btn">
+            <Button onClick={openNewForm} className="gap-2 h-10 sm:h-11 w-full sm:w-auto" disabled={isLoading || !!error} data-onboarding="new-invoice-btn">
               <Plus size={18} weight="bold" />
-              {t('zzpInvoices.newInvoice')}
+              {loadState === 'success' && !hasActiveCustomers ? 'Klant toevoegen' : t('zzpInvoices.newInvoice')}
             </Button>
           </div>
         </div>
 
         {/* No customers warning */}
-        {!isLoading && !hasActiveCustomers && (
+        {!isLoading && !error && !hasActiveCustomers && (
           <div className="mb-6">
             <NoCustomersWarning />
           </div>
@@ -2139,7 +2064,7 @@ const ZZPInvoicesPageContent = () => {
               <Button onClick={() => { void loadData() }} variant="outline">Opnieuw proberen</Button>
             </CardContent>
           </Card>
-        ) : invoices.length === 0 ? (
+        ) : invoices.length === 0 && activeFilterChips.length === 0 && !searchQuery ? (
           <EmptyState onAddInvoice={openNewForm} hasCustomers={hasActiveCustomers} />
         ) : (
           <Card className="bg-card/80 backdrop-blur-sm" style={{ opacity: 1, transition: 'opacity 200ms ease-in-out' }}>
@@ -2167,7 +2092,7 @@ const ZZPInvoicesPageContent = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
                 <div className="relative sm:col-span-2 lg:col-span-1">
                   <MagnifyingGlass className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
-                  <Input placeholder={t('zzpInvoices.searchPlaceholder')} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-10 h-11" />
+                  <Input placeholder={t('zzpInvoices.searchPlaceholder')} value={searchQuery} onChange={(e) => changeSearch(e.target.value)} className="pl-10 h-11" />
                 </div>
                 <Select value={filters.status} onValueChange={(value) => setFilter('status', value as InvoiceFilters['status'])}>
                   <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
@@ -2196,7 +2121,7 @@ const ZZPInvoicesPageContent = () => {
                     {customers.map((customer) => <SelectItem key={customer.id} value={customer.id}>{customer.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
-                <Button variant="outline" onClick={reset} className="h-11">Filters wissen</Button>
+                <Button variant="outline" onClick={() => { changeSearch(''); reset() }} className="h-11">Filters wissen</Button>
                   </div>
                 </details>
               </div>
@@ -2206,7 +2131,7 @@ const ZZPInvoicesPageContent = () => {
                   {activeFilterChips.map((chip) => (
                     <Badge key={chip.key} variant="secondary" className="gap-1">
                       {chip.label}
-                      <button type="button" onClick={() => setFilter(chip.key, defaultInvoiceFilters[chip.key])}><X size={12} /></button>
+                      <button type="button" aria-label={`Verwijder filter ${chip.label}`} onClick={() => setFilter(chip.key, defaultInvoiceFilters[chip.key])}><X size={12} /></button>
                     </Badge>
                   ))}
                 </div>
@@ -2232,7 +2157,7 @@ const ZZPInvoicesPageContent = () => {
                         onDelete={() => setDeletingInvoice(invoice)}
                         onRestore={() => handleRestoreToConcept(invoice)}
                         onStatusChange={(status) => handleStatusChange(invoice, status)}
-                        onSendInvoice={() => handleSendInvoice(invoice)}
+                        onSendInvoice={() => reviewDelivery(invoice)}
                         onDownloadPdf={() => handleDownloadPdf(invoice)}
                         onCopyLink={() => handleCopyLink(invoice)}
                         onShare={() => handleShare(invoice)}
@@ -2339,15 +2264,13 @@ const ZZPInvoicesPageContent = () => {
                                   title={t('zzpInvoices.downloadPdf')} className="h-8 w-8 p-0">
                                   {downloadingInvoiceId === invoice.id ? <SpinnerGap size={16} className="animate-spin" /> : <Download size={16} />}
                                 </Button>
-                                {(invoice.status === 'draft' || invoice.status === 'cancelled') && (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => setDeletingInvoice(invoice)}
-                                    className="h-8 w-8 p-0 text-destructive hover:text-destructive"
-                                  >
-                                    <TrashSimple size={16} />
-                                    <span className="sr-only">{t('common.delete')}</span>
+                                {canEmailInvoice(invoice) && (
+                                  <Button variant="outline" size="sm" className="h-9 gap-2"
+                                    disabled={updatingStatusInvoiceId === invoice.id}
+                                    onClick={() => reviewDelivery(invoice)}
+                                    aria-label={invoice.status === 'draft' ? 'Verzenden' : 'Opnieuw verzenden'}>
+                                    <PaperPlaneTilt size={16} />
+                                    <span className="hidden lg:inline">{invoice.status === 'draft' ? 'Verzenden' : 'Opnieuw verzenden'}</span>
                                   </Button>
                                 )}
                                 {/* More actions dropdown */}
@@ -2382,21 +2305,6 @@ const ZZPInvoicesPageContent = () => {
                                     {/* Status actions separator */}
                                     <DropdownMenuSeparator />
                                     
-                                    {/* Send invoice - only for draft invoices */}
-                                    {invoice.status === 'draft' && (
-                                      <DropdownMenuItem 
-                                        onSelect={() => handleSendInvoice(invoice)}
-                                        disabled={updatingStatusInvoiceId === invoice.id || !!invoice.credited_cents}
-                                      >
-                                        {updatingStatusInvoiceId === invoice.id ? (
-                                          <SpinnerGap size={16} className="mr-2 animate-spin" />
-                                        ) : (
-                                          <PaperPlaneTilt size={16} className="mr-2" />
-                                        )}
-                                        {t('zzpInvoices.sendInvoice')}
-                                      </DropdownMenuItem>
-                                    )}
-
                                     {/* Cancel invoice - for draft invoices (backend supports draft → cancelled) */}
                                     {invoice.status === 'draft' && (
                                       <DropdownMenuItem
@@ -2656,6 +2564,26 @@ const ZZPInvoicesPageContent = () => {
         onCorrectionsChanged={async () => { await loadData(); if (viewingInvoice) setViewingInvoice(await zzpApi.invoices.get(viewingInvoice.id)) }}
         preSelectedCustomerId={dialogCustomerId}
       />
+
+      {delivery && (
+        <InvoiceDeliveryDialog
+          {...delivery}
+          onClose={() => {
+            setDelivery(null)
+            void loadData()
+          }}
+          onCustomerSaved={customer => {
+            setCustomers(current => current.map(item => item.id === customer.id ? customer : item))
+            setDelivery({ ...delivery, customer })
+          }}
+          onSent={sent => {
+            setInvoices(current => current.map(item => item.id === sent.id ? sent : item))
+            setDelivery(null)
+            void loadData()
+            setMonthlyRefreshKey(value => value + 1)
+          }}
+        />
+      )}
 
       {/* Delete confirmation dialog */}
       <DeleteConfirmDialog

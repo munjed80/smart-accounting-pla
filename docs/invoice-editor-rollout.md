@@ -38,3 +38,15 @@ On staging with a test account, check desktop and iPhone Safari/PWA:
 6. Change a company profile and confirm that issuing a draft refreshes its snapshot while downloading an issued invoice does not change its historical details.
 
 CI runs the migration against PostgreSQL, checks the duplicate preflight and exercises simultaneous first-counter creation. Local SQLite tests cannot prove PostgreSQL locking semantics. Automated component/PDF tests do not replace the signed-in browser checks above.
+
+## Customer and delivery workflow
+
+Deploy the frontend and API together. These changes do not add a migration. Older clients may still send an empty request body, so deploy the API first if the deployments are staggered.
+
+- Choose **Nieuwe factuur** from an active customer, or **Maak factuur voor deze klant** after saving a customer. Only an explicit `action=new` opens the editor. A `customer_id` filter by itself shows the list, including on refresh.
+- **Factuur opslaan** saves a numbered draft. Check the recipient, address, amount and company details. Downloading at this point produces a concept PDF. Close with **Als concept bewaren** to leave it unsent.
+- If the email address is missing, **E-mailadres opslaan** updates the customer separately. **Nu verzenden** sends the issued PDF. Download again from the list for the issued version. **Opnieuw verzenden** sends a copy without changing payments or creating another journal entry.
+- The current web client submits the reviewed customer ID, email, invoice status, last update and total in cents. The API checks them under locks and uses the stored address. A stale review returns HTTP 409. Reopen the invoice and check again.
+- A provider message ID confirms acceptance by the mail service. It does not confirm inbox delivery. If a timeout occurs after acceptance or a database commit fails, reconcile with the provider before retrying. The offline banner checks connectivity without replaying writes.
+
+Run the browser regression with `npm run test:styles -- dashboard.spec.ts`. It uses local fixtures for HTTP. Run `python -m pytest tests/test_invoice_delivery.py` from the backend directory to exercise customer creation, PDF content, provider failure, ledger rollback and paid copies with an isolated database and simulated email provider.

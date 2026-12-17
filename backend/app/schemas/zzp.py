@@ -6,7 +6,7 @@ Includes schemas for customers, invoices, expenses, time tracking, quotes, and p
 """
 from datetime import datetime, date
 from decimal import Decimal
-from typing import List, Optional
+from typing import List, Literal, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator, model_validator, EmailStr
@@ -42,6 +42,7 @@ EXPENSE_CATEGORIES = [
 
 class CustomerCreate(BaseModel):
     """Create a new ZZP customer."""
+    status: Literal["active", "inactive"] = "active"
     name: str = Field(..., min_length=1, max_length=255, description="Customer or company name")
     email: Optional[str] = Field(None, max_length=255, description="Email address")
     phone: Optional[str] = Field(None, max_length=50, description="Phone number")
@@ -311,6 +312,15 @@ class InvoiceUpdate(BaseModel):
 
 class InvoicePreview(InvoiceCreate):
     invoice_number: Optional[str] = Field(None, max_length=50)
+
+
+class InvoiceSendConfirmation(BaseModel):
+    """Values reviewed by the sender, never overrides for the stored recipient."""
+    customer_id: UUID
+    email: str = Field(min_length=1, max_length=255)
+    status: str
+    updated_at: datetime
+    total_cents: int
 
 
 class InvoiceStatusUpdate(BaseModel):

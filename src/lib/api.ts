@@ -419,7 +419,13 @@ export const retryLastFailedApiRequest = async () => {
     return false
   }
 
-  await api.request(lastFailedRequest)
+  // A dropped response does not imply a failed write. The offline banner
+  // must never create a second customer or resend an invoice on reconnect.
+  if (lastFailedRequest.method?.toLowerCase() === 'get') {
+    await api.request(lastFailedRequest)
+  } else {
+    await api.get('/ops/health', { timeout: 10000 })
+  }
   clearApiOfflineStatus()
   return true
 }

@@ -29,7 +29,7 @@ export const FaqPage = () => {
             name: 'Hoe maak ik gratis een factuur?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: "Maak een gratis account aan op ZZPers Hub — geen creditcard nodig. Ga daarna naar 'Facturen' en klik op '+ Nieuwe factuur'. Vul de klantgegevens in, voeg regelitems toe met omschrijving en bedrag, kies het btw-tarief en klik op 'Versturen'. Jouw professionele factuur wordt direct als PDF verstuurd naar de klant.",
+              text: "Maak een gratis account aan en vul je bedrijfsprofiel in. Ga naar 'Klanten', voeg een klant toe en kies 'Maak factuur voor deze klant'. Vul de werkzaamheden, het aantal, het tarief en de btw in. Kies 'Factuur opslaan'. Je kunt nu het concept downloaden of na controle van het e-mailadres op 'Nu verzenden' klikken.",
             },
           },
           {

@@ -13,6 +13,7 @@ from decimal import Decimal
 from typing import Annotated, List, Optional
 from uuid import UUID
 
+from email_validator import EmailNotValidError, validate_email
 from fastapi import APIRouter, Depends, HTTPException, Query, Header
 from fastapi.responses import Response
 from sqlalchemy import and_, select, func, or_, case
@@ -24,6 +25,7 @@ from sqlalchemy.orm import selectinload
 from app.core.config import settings
 from app.core.database import get_db
 from app.services.invoice_rendering import load_company_logo, render_invoice_pdf, pdf_disposition
+from app.services.invoice_formatting import format_amount
 from app.services.invoice_pdf import get_invoice_pdf_filename
 from app.services.email import email_service
 from app.models.zzp import (
@@ -38,6 +40,7 @@ from app.schemas.zzp import (
     InvoiceCreate, InvoicePreview,
     InvoiceUpdate,
     InvoiceStatusUpdate,
+    InvoiceSendConfirmation,
     InvoiceResponse,
     InvoiceListResponse,
     InvoiceLineResponse,
@@ -487,6 +490,9 @@ async def update_invoice(
         invoice.vat_total_cents = vat_total
         invoice.total_cents = subtotal + vat_total
     
+    # A description-only line replacement may leave every invoice total unchanged.
+    # Advance the revision checked by the delivery confirmation in that case too.
+    invoice.updated_at = datetime.now(timezone.utc)
     await db.flush()
     await sync_invoice(db, administration.id, invoice)
     try:
@@ -709,6 +715,7 @@ async def send_invoice(
     invoice_id: UUID,
     current_user: CurrentUser,
     db: Annotated[AsyncSession, Depends(get_db)],
+    confirmation: Optional[InvoiceSendConfirmation] = None,
 ) -> InvoiceResponse:
     """
     Send invoice via email to the customer and update status to 'sent'.
@@ -726,14 +733,11 @@ async def send_invoice(
     
     administration = await get_user_administration(current_user.id, db)
     
-    # Fetch invoice with lines and customer (need customer for email)
+    # Serialize issuance with other invoice edits in this administration.
     await db.execute(select(Administration.id).where(Administration.id == administration.id).with_for_update())
     result = await db.execute(
         select(ZZPInvoice)
-        .options(
-            selectinload(ZZPInvoice.lines),
-            selectinload(ZZPInvoice.customer)
-        )
+        .options(selectinload(ZZPInvoice.lines))
         .where(
             ZZPInvoice.id == invoice_id,
             ZZPInvoice.administration_id == administration.id
@@ -747,8 +751,14 @@ async def send_invoice(
             detail={"code": "INVOICE_NOT_FOUND", "message": "Factuur niet gevonden."}
         )
     
-    # Get customer email
-    if not invoice.customer or not invoice.customer.email:
+    # Lock the address together with the invoice until dispatch finishes.
+    customer = await db.scalar(
+        select(ZZPCustomer).where(
+            ZZPCustomer.id == invoice.customer_id,
+            ZZPCustomer.administration_id == administration.id,
+        ).with_for_update().execution_options(populate_existing=True)
+    )
+    if not customer or not customer.email or not customer.email.strip():
         raise HTTPException(
             status_code=400,
             detail={
@@ -757,21 +767,43 @@ async def send_invoice(
             }
         )
 
+    customer_email = customer.email.strip()
+    try:
+        validate_email(customer_email, check_deliverability=False)
+    except EmailNotValidError as exc:
+        raise HTTPException(400, detail={
+            "code": "INVALID_CUSTOMER_EMAIL",
+            "message": "Controleer het e-mailadres van de klant.",
+        }) from exc
+
+    # Legacy clients send no body. A reviewed draft must never become an
+    # implicit resend if another tab issued it while the modal was open.
+    if confirmation and (
+        confirmation.customer_id != invoice.customer_id
+        or confirmation.email != customer_email
+        or confirmation.status != invoice.status
+        or confirmation.updated_at != invoice.updated_at
+        or confirmation.total_cents != invoice.total_cents
+    ):
+        raise HTTPException(409, detail={
+            "code": "INVOICE_SEND_CONFLICT",
+            "message": "De factuur of ontvanger is gewijzigd. Sluit dit venster en controleer de actuele gegevens.",
+        })
+
     if invoice.status == InvoiceStatus.CANCELLED.value:
         raise HTTPException(409, detail={'code': 'INVOICE_CANCELLED', 'message': 'Een geannuleerde factuur kan niet worden verzonden.'})
     if not email_service.client:
         raise HTTPException(503, detail={'code': 'EMAIL_NOT_CONFIGURED', 'message': 'E-mailservice is niet geconfigureerd. De factuur is niet verzonden.'})
     # Validate and prepare the posting before contacting the email provider.
     # Resending a paid/overdue invoice must preserve its financial state.
-    await require_open_dates(db, administration.id, invoice.issue_date)
     if invoice.status == InvoiceStatus.DRAFT.value:
+        await require_open_dates(db, administration.id, invoice.issue_date)
         await refresh_seller_snapshot(invoice, administration.id, db)
         invoice.status = InvoiceStatus.SENT.value
-    await db.flush()
-    await sync_invoice(db, administration.id, invoice)
-    
-    customer_email = invoice.customer.email
-    customer_name = invoice.customer.name
+        await db.flush()
+        await sync_invoice(db, administration.id, invoice)
+
+    customer_name = customer.name
     
     # Generate PDF
     try:
@@ -779,6 +811,7 @@ async def send_invoice(
         pdf_bytes = await run_in_threadpool(render_invoice_pdf, invoice, logo)
         filename = get_invoice_pdf_filename(invoice)
     except Exception as pdf_error:
+        await db.rollback()
         logger.error(f"Failed to generate PDF for invoice {invoice_id}: {pdf_error}")
         raise HTTPException(
             status_code=500,
@@ -792,7 +825,7 @@ async def send_invoice(
     try:
         # Prepare email content
         invoice_number = invoice.invoice_number
-        total_amount = f"€{invoice.total_cents / 100:.2f}"
+        total_amount = format_amount(invoice.total_cents)
         seller_name = (
             invoice.seller_company_name
             or invoice.seller_trading_name
@@ -844,7 +877,7 @@ async def send_invoice(
             else settings.INVOICE_REPLY_TO
         )
 
-        subject = f"Uw factuur {invoice_number} van {seller_name}"
+        subject = " ".join(f"Uw factuur {invoice_number} van {safe_seller_name}".split())
 
         from html import escape
         from app.services.email import render_email
@@ -894,7 +927,7 @@ info@zzpershub.nl
             }
         )
 
-        result = email_service.client.Emails.send({
+        result = await run_in_threadpool(email_service.client.Emails.send, {
             "from": from_address,
             "to": [customer_email],
             "reply_to": reply_to_address,
@@ -934,6 +967,7 @@ info@zzpershub.nl
         )
 
     except Exception as email_error:
+        await db.rollback()
         logger.error(
             f"Failed to send email for invoice {invoice_id}: {email_error}",
             extra={
@@ -947,7 +981,7 @@ info@zzpershub.nl
             status_code=500,
             detail={
                 "code": "EMAIL_SEND_FAILED",
-                "message": f"Kon de e-mail niet verzenden: {str(email_error)}"
+                "message": "De e-mailservice heeft de verzending niet bevestigd. Controleer de verzending voordat je het opnieuw probeert."
             }
         )
     

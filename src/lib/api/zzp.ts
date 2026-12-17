@@ -1175,8 +1175,11 @@ export const zzpApi = {
      * Generates PDF and emails it to the customer's email address.
      * Updates invoice status to 'sent'.
      */
-    sendEmail: async (invoiceId: string): Promise<ZZPInvoice> => {
-      const response = await api.post<ZZPInvoice>(`/zzp/invoices/${invoiceId}/send`)
+    sendEmail: async (invoice: ZZPInvoice, email: string): Promise<ZZPInvoice> => {
+      const { id, customer_id, status, updated_at, total_cents } = invoice
+      const response = await api.post<ZZPInvoice>(`/zzp/invoices/${id}/send`, {
+        customer_id, email, status, updated_at, total_cents,
+      })
       return response.data
     },
     

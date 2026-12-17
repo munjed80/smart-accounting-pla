@@ -620,7 +620,6 @@ export const nl = {
     pageDescription: "Beheer je facturen en betalingsoverzicht",
     listTitle: "Facturenlijst",
     newInvoice: "Nieuwe factuur",
-    generateInvoice: "Genereer factuur",
     editInvoice: "Factuur bewerken",
     viewInvoice: "Factuur bekijken",
     newInvoiceDescription: "Maak een nieuwe factuur aan voor een klant.",

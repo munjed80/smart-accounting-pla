@@ -1,10 +1,11 @@
+import { useQuickCreate } from '@/hooks/useQuickCreate'
 import { useServerPagination } from '@/hooks/useServerPagination'
 import { ServerPagination } from './ServerPagination'
 /**
  * ZZP Customers Page
  * 
  * Full CRUD functionality for managing customers.
- * Data is stored in localStorage per user.
+ * Customers are scoped to the current administration.
  * 
  * Premium UI with:
  * - Stats mini-cards
@@ -330,45 +331,46 @@ export const CustomerFormDialog = ({
     setBtwError('')
     setIbanError('')
     setBicError('')
-    let hasError = false
+    let firstInvalid = ''
     
     // Validate name
     if (!name.trim()) {
       setNameError(t('zzpCustomers.formNameRequired'))
-      hasError = true
+      firstInvalid ||= 'customer-name'
     }
     
     // Validate email format
     if (email.trim() && email !== customer?.email && !validateEmail(email.trim())) {
       setEmailError(t('zzpCustomers.formEmailInvalid'))
-      hasError = true
+      firstInvalid ||= 'customer-email'
     }
 
     // Validate KVK
     if (kvkNumber && kvkNumber !== customer?.kvk_number && !validateKvk(kvkNumber)) {
       setKvkError(t('zzpCustomers.formKvkInvalid'))
-      hasError = true
+      firstInvalid ||= 'customer-kvk'
     }
 
     // Validate BTW
     if (btwNumber && btwNumber !== customer?.btw_number && !validateBtw(btwNumber)) {
       setBtwError(t('zzpCustomers.formBtwInvalid'))
-      hasError = true
+      firstInvalid ||= 'customer-btw'
     }
 
     // Validate IBAN
     if (iban && iban !== customer?.iban && !validateIban(iban)) {
       setIbanError(t('zzpCustomers.formIbanInvalid'))
-      hasError = true
+      firstInvalid ||= 'customer-iban'
     }
 
     // Validate BIC
     if (bankBic && bankBic !== customer?.bank_bic && !validateBic(bankBic)) {
       setBicError(t('zzpCustomers.formBicInvalid'))
-      hasError = true
+      firstInvalid ||= 'customer-bic'
     }
 
-    if (hasError) {
+    if (firstInvalid) {
+      document.getElementById(firstInvalid)?.focus()
       toast.error('Controleer de gemarkeerde velden. Je wijzigingen zijn nog niet opgeslagen.')
       return
     }
@@ -417,8 +419,8 @@ export const CustomerFormDialog = ({
   )
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+    <Dialog open={open} onOpenChange={next => { if (!isSubmitting) onOpenChange(next) }}>
+      <DialogContent className="flex flex-col overflow-hidden sm:max-w-2xl">
         <DialogHeader className="pb-4 border-b border-border/50">
           <DialogTitle className="flex items-center gap-3 text-xl">
             <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
@@ -433,7 +435,7 @@ export const CustomerFormDialog = ({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="py-4 space-y-4">
+        <div className="min-h-0 overflow-y-auto py-2 space-y-4">
           {/* ==================== CONTACT SECTION ==================== */}
           <SectionHeader title={t('zzpCustomers.sectionContact')} />
           
@@ -444,6 +446,7 @@ export const CustomerFormDialog = ({
             </Label>
             <Input
               id="customer-name"
+              aria-invalid={!!nameError}
               placeholder={t('zzpCustomers.formNamePlaceholder')}
               value={name}
               onChange={(e) => {
@@ -472,6 +475,7 @@ export const CustomerFormDialog = ({
               </Label>
               <Input
                 id="customer-email"
+                aria-invalid={!!emailError}
                 type="email"
                 placeholder={t('zzpCustomers.formEmailPlaceholder')}
                 value={email}
@@ -613,6 +617,7 @@ export const CustomerFormDialog = ({
               </Label>
               <Input
                 id="customer-kvk"
+                aria-invalid={!!kvkError}
                 placeholder={t('zzpCustomers.formKvkPlaceholder')}
                 value={kvkNumber}
                 onChange={(e) => {
@@ -637,6 +642,7 @@ export const CustomerFormDialog = ({
               </Label>
               <Input
                 id="customer-btw"
+                aria-invalid={!!btwError}
                 placeholder={t('zzpCustomers.formBtwPlaceholder')}
                 value={btwNumber}
                 onChange={(e) => {
@@ -666,6 +672,7 @@ export const CustomerFormDialog = ({
               </Label>
               <Input
                 id="customer-iban"
+                aria-invalid={!!ibanError}
                 placeholder={t('zzpCustomers.formIbanPlaceholder')}
                 value={iban}
                 onChange={(e) => {
@@ -690,6 +697,7 @@ export const CustomerFormDialog = ({
               </Label>
               <Input
                 id="customer-bic"
+                aria-invalid={!!bicError}
                 placeholder={t('zzpCustomers.formBicPlaceholder')}
                 value={bankBic}
                 onChange={(e) => {
@@ -752,7 +760,7 @@ export const CustomerFormDialog = ({
           </div>
         </div>
 
-        <DialogFooter className="pt-4 border-t border-border/50 gap-2 sm:gap-0">
+        <DialogFooter className="shrink-0 flex-row justify-end border-t border-border/50 pt-3 gap-2">
           <Button 
             variant="outline" 
             onClick={() => onOpenChange(false)}
@@ -992,6 +1000,20 @@ const EmptyState = ({ onAddCustomer }: { onAddCustomer: () => void }) => (
   </Card>
 )
 
+function createInvoiceFor(customer: ZZPCustomer) {
+  navigateTo(`/zzp/invoices?action=new&customer_id=${encodeURIComponent(customer.id)}`)
+}
+
+function InvoiceShortcut({ customer }: { customer: ZZPCustomer }) {
+  if (customer.status !== 'active') return null
+  return (
+    <Button variant="outline" size="sm" onClick={() => createInvoiceFor(customer)}
+      aria-label={`Nieuwe factuur voor ${customer.name}`} className="h-10 w-full gap-2 mt-3 sm:mt-0 sm:h-9 sm:w-auto">
+      <Receipt size={16} /> Nieuwe factuur
+    </Button>
+  )
+}
+
 // Mobile customer card component
 const CustomerCard = ({ 
   customer, 
@@ -1057,6 +1079,7 @@ const CustomerCard = ({
           </DropdownMenu>
         </div>
       </div>
+      <InvoiceShortcut customer={customer} />
     </CardContent>
   </Card>
 )
@@ -1153,17 +1176,19 @@ export const ZZPCustomersPage = () => {
       } else {
         // Add new - show CTA to create invoice
         const newCustomer = await zzpApi.customers.create(data as ZZPCustomerCreate)
-        setNewlyCreatedCustomer(newCustomer)
-        setShowCreateInvoiceCta(true)
+        if (newCustomer.status === 'active') {
+          setNewlyCreatedCustomer(newCustomer)
+          setShowCreateInvoiceCta(true)
+        } else {
+          toast.success(t('zzpCustomers.customerSaved'))
+        }
         // Emit onboarding event so the tour can auto-advance
         window.dispatchEvent(new CustomEvent('onboarding:customer_created'))
       }
 
-      // Reload customers list
-      await loadCustomers()
-
       setIsFormOpen(false)
       setEditingCustomer(undefined)
+      await loadCustomers()
     } catch (error) {
       console.error('[Customer Save] Failed to save customer:', error)
       // Log detailed error information
@@ -1181,8 +1206,7 @@ export const ZZPCustomersPage = () => {
   // Handle navigation to invoices with pre-selected customer
   const handleCreateInvoiceForCustomer = useCallback(() => {
     if (newlyCreatedCustomer) {
-      // Navigate to invoices page with customer_id in the URL params
-      navigateTo(`/zzp/invoices?customer_id=${newlyCreatedCustomer.id}`)
+      createInvoiceFor(newlyCreatedCustomer)
     }
     setShowCreateInvoiceCta(false)
     setNewlyCreatedCustomer(undefined)
@@ -1218,6 +1242,8 @@ export const ZZPCustomersPage = () => {
     setEditingCustomer(undefined)
     setIsFormOpen(true)
   }, [])
+
+  useQuickCreate('new', openNewForm, !isLoading && !!user?.id)
 
   // Open form for editing
   const openEditForm = useCallback((customer: ZZPCustomer) => {
@@ -1276,7 +1302,7 @@ export const ZZPCustomersPage = () => {
         {/* Show loading, empty state or content */}
         {showLoading ? (
           <TableLoadingSkeleton />
-        ) : customers.length === 0 ? (
+        ) : customers.length === 0 && !searchQuery && !debouncedSearch && statusFilter === 'all' ? (
           <EmptyState onAddCustomer={openNewForm} />
         ) : (
           <Card className="bg-card/80 backdrop-blur-sm" style={{ opacity: 1, transition: 'opacity 200ms ease-in-out' }}>
@@ -1386,7 +1412,8 @@ export const ZZPCustomersPage = () => {
                             <StatusBadge status={customer.status} />
                           </TableCell>
                           <TableCell className="text-right">
-                            <div className="flex justify-end gap-1">
+                            <div className="flex items-center justify-end gap-1">
+                              <InvoiceShortcut customer={customer} />
                               <Button
                                 variant="ghost"
                                 size="sm"

@@ -296,7 +296,7 @@ test('invoice list comes first, PDF is direct and cancelling preparation never s
   await page.getByRole('button', { name: 'PDF downloaden INV-2026-0099', exact: true }).click()
   expect((await download).suggestedFilename()).toBe('INV-2026-0099.pdf')
   for (const close of ['cancel', 'escape']) {
-    await page.getByRole('button', { name:'Genereer factuur', exact:true }).click()
+    await page.getByRole('button', { name:'Nieuwe factuur', exact:true }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
     for (const price of await dialog.getByPlaceholder('0,00', { exact: true }).all()) await expect(price).toHaveValue('')
@@ -309,4 +309,104 @@ test('invoice list comes first, PDF is direct and cancelling preparation never s
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.screenshot({ path: testInfo.outputPath('brand-invoices-list-first.png'), fullPage:true })
+})
+
+test('create a customer, save a draft, download and confirm delivery once', async ({ page }, testInfo) => {
+  const customers = [{ id: 'existing', name: 'Aardvark BV', email: 'other@example.com', status: 'active' }]
+  const invoices: Array<Record<string, unknown>> = []
+  const sends: Array<Record<string, unknown>> = []
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.route('**/api/v1/zzp/customers**', route => {
+    if (route.request().method() === 'POST') {
+      const customer = { ...route.request().postDataJSON(), id: 'new-client' }
+      customers.push(customer)
+      return route.fulfill({ status: 201, json: customer })
+    }
+    return route.fulfill({ json: { customers, total: customers.length } })
+  })
+  await page.route('**/api/v1/zzp/invoices**', route => {
+    const path = new URL(route.request().url()).pathname
+    if (path.includes('/suggest-price/')) return route.fulfill({ json: { suggested_price_euros: null } })
+    if (path.endsWith('/pdf')) return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.7 fixture' })
+    if (path.endsWith('/send')) {
+      sends.push(route.request().postDataJSON())
+      invoices[0].status = 'sent'
+      return route.fulfill({ json: invoices[0] })
+    }
+    if (route.request().method() === 'POST') {
+      const invoice = { ...route.request().postDataJSON(), id: 'saved', invoice_number: 'INV-2026-0001',
+        customer_name: 'Studio Utrecht', status: 'draft', updated_at: '2026-12-17T10:00:00Z',
+        total_cents: 2419, subtotal_cents: 1999, vat_total_cents: 420, amount_paid_cents: 0 }
+      invoices.push(invoice)
+      return route.fulfill({ status: 201, json: invoice })
+    }
+    return route.fulfill({ json: { invoices, total: invoices.length } })
+  })
+  await page.goto('/tests/styles/dashboard.html')
+  await expect(page.getByText('1 factuur te laat')).toBeVisible()
+  await page.evaluate(() => {
+    history.pushState({}, '', '/zzp/customers')
+    window.dispatchEvent(new Event('app:route-change'))
+  })
+  await page.locator('[data-onboarding="new-customer-btn"]').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.locator('#customer-name').fill('Studio Utrecht')
+  await dialog.locator('#customer-email').fill('studio@example.com')
+  await page.screenshot({ path: testInfo.outputPath('brand-customer.png') })
+  await dialog.getByRole('button', { name: 'Klant opslaan' }).click()
+  await page.getByRole('button', { name: 'Maak factuur voor deze klant' }).click()
+  await expect(dialog.getByRole('combobox', { name: 'Klant', exact: true })).toContainText('Studio Utrecht')
+  await dialog.getByRole('textbox', { name: 'Omschrijving regel 1' }).fill('Webdesign')
+  await dialog.getByRole('textbox', { name: 'Prijs regel 1' }).fill('19,99')
+  await expect(dialog).toContainText('24,19')
+  await page.screenshot({ path: testInfo.outputPath('brand-invoice-editor.png') })
+  await dialog.getByRole('button', { name: 'Factuur opslaan' }).click()
+  await expect(dialog).toContainText('Concept opgeslagen')
+  await expect(dialog).toContainText('studio@example.com')
+  expect(invoices).toHaveLength(1)
+  expect(invoices[0].customer_id).toBe(customers[customers.length - 1].id)
+  const download = page.waitForEvent('download')
+  await dialog.getByRole('button', { name: 'Concept downloaden (PDF)' }).click()
+  expect((await download).suggestedFilename()).toBe(invoices[0].invoice_number + '.pdf')
+  await expect(dialog.getByRole('button', { name: 'Nu verzenden' })).toBeEnabled()
+  await page.screenshot({ path: testInfo.outputPath('brand-invoice-delivery.png') })
+  await dialog.getByRole('button', { name: 'Als concept bewaren' }).click()
+  await expect(dialog).toBeHidden()
+  expect(sends).toHaveLength(0)
+  await page.getByRole('button', { name: 'Verzenden', exact: true }).click()
+  await expect(dialog).toContainText('studio@example.com')
+  expect(sends).toHaveLength(0)
+  await dialog.getByRole('button', { name: 'Nu verzenden' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Opnieuw verzenden' })).toBeVisible()
+  expect(sends).toEqual([{ customer_id: invoices[0].customer_id, status: 'draft', email: 'studio@example.com',
+    updated_at: invoices[0].updated_at, total_cents: 2419 }])
+  expect(errors).toEqual([])
+})
+
+test('existing customer shortcut opens one editor and a plain filter never opens it', async ({ page }) => {
+  await page.goto('/tests/styles/dashboard.html')
+  await expect(page.getByText('1 factuur te laat')).toBeVisible()
+  await page.evaluate(() => {
+    history.pushState({}, '', '/zzp/customers')
+    window.dispatchEvent(new Event('app:route-change'))
+  })
+  await page.getByRole('button', { name: 'Nieuwe factuur voor Example BV' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('combobox', { name: 'Klant', exact: true })).toContainText('Example BV')
+  await dialog.getByRole('button', { name: 'Annuleren' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page).toHaveURL(/\/zzp\/invoices\?customer_id=c1$/)
+  await page.goBack()
+  await expect(page.getByRole('button', { name: 'Nieuwe factuur voor Example BV' })).toBeVisible()
+  await page.goForward()
+  await expect(page.getByRole('button', { name: 'Verwijder filter Klant: Example BV' })).toBeVisible()
+  await expect(dialog).toBeHidden()
+  const search = page.getByPlaceholder('Zoeken op nummer, klant of bedrag...')
+  await search.fill('missing')
+  await expect(page.getByRole('button', { name: 'Verwijder filter Zoek: missing' })).toBeVisible()
+  await page.getByRole('button', { name: 'Verwijder filter Zoek: missing' }).click()
+  await expect(search).toHaveValue('')
+  await expect(page).toHaveURL(/\/zzp\/invoices\?customer_id=c1$/)
 })
